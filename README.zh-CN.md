@@ -10,6 +10,8 @@ Viboard 让你用 Android 手机遥控电脑。拇指滑动轨迹球，点进 Cl
 
 只要在蓝牙范围内、看得清屏幕，就能离开桌子继续工作。电脑或连到电脑的耳机负责收音，手机通过蓝牙发送快捷键和鼠标操作。电脑无需安装 Viboard 客户端。
 
+**[下载 Android APK · v0.1.0-beta.1](https://github.com/fullcircle-24/viboard/releases/download/v0.1.0-beta.1/Viboard-0.1.0-beta.1.apk)** · [更新说明和 SHA-256 校验值](https://github.com/fullcircle-24/viboard/releases/tag/v0.1.0-beta.1)
+
 <p align="center">
   <img src="docs/images/home-zh.webp" width="29%" alt="红魔连接 Windows 后的主页，轨迹球下方有电脑听写和回车键">
   <img src="docs/images/keys-zh.webp" width="29%" alt="Win 方案的按键设置，按住说话设为右 Ctrl">
@@ -20,9 +22,14 @@ Viboard 让你用 Android 手机遥控电脑。拇指滑动轨迹球，点进 Cl
 
 ## 安装
 
-**当前公开测试版只发布源码，需自行构建 APK。** 这个版本暂未提供官方 APK 下载。
+在手机上[下载签名 APK](https://github.com/fullcircle-24/viboard/releases/download/v0.1.0-beta.1/Viboard-0.1.0-beta.1.apk)，打开文件并按系统提示安装。这个版本是公开测试版，安装时无需电脑或 USB 调试。
 
 手机需运行 Android 9 或更高版本，且系统开放 **蓝牙 HID Device** 功能。电脑需能连接蓝牙键盘和鼠标。部分手机可以配对、连接耳机，但系统不允许手机充当键鼠。
+
+**已装过调试版？** 如果签名不同，Android 会拒绝覆盖安装。先记下自定义快捷键和轨迹球设置，再卸载旧版。卸载会清除应用设置。
+
+<details>
+<summary>从源码构建调试版（可选）</summary>
 
 在电脑上安装 Git、Bash、`zip`、JDK 17 或更高版本及 Android SDK 命令行工具。设置 `JAVA_HOME` 和 `ANDROID_HOME`，将 `sdkmanager` 和 `adb` 加入 PATH。手机开启 USB 调试，连接电脑并允许调试后，运行以下命令。
 
@@ -35,6 +42,8 @@ adb install -r build/viboard-debug.apk
 ```
 
 安装后即可拔掉数据线。构建脚本、签名和升级细节见[构建说明](docs/BUILD.md)。
+
+</details>
 
 ## 配对后检查「输入设备」
 

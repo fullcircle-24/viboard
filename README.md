@@ -10,6 +10,8 @@ Viboard turns your Android phone into a Bluetooth remote for your computer. Slid
 
 Speak into your computer’s mic or a headset paired with it. The phone sends shortcuts and mouse input over Bluetooth. No Viboard desktop client is required.
 
+**[Download Android APK · v0.1.0-beta.1](https://github.com/fullcircle-24/viboard/releases/download/v0.1.0-beta.1/Viboard-0.1.0-beta.1.apk)** · [Release notes and SHA-256](https://github.com/fullcircle-24/viboard/releases/tag/v0.1.0-beta.1)
+
 <p align="center">
   <img src="docs/images/home-en.webp" width="29%" alt="Viboard home with a trackball, Hold to talk and Enter">
   <img src="docs/images/keys-en.webp" width="29%" alt="Mac key settings with Hold to talk assigned to Right Command">
@@ -20,9 +22,14 @@ Speak into your computer’s mic or a headset paired with it. The phone sends sh
 
 ## Install
 
-**This public beta is distributed as source.** Build the debug APK locally. There is no official APK download for this version.
+[Download the signed beta APK](https://github.com/fullcircle-24/viboard/releases/download/v0.1.0-beta.1/Viboard-0.1.0-beta.1.apk) on your phone, open it and follow the Android installation prompts. You can install it without a computer or USB debugging.
 
 You need Android 9 or later with the **Bluetooth HID Device** profile, plus a computer that accepts Bluetooth keyboards and mice. On the tested OnePlus LE2120 running Android 11 (LE2120_11_A.21), the HID Device service was disabled. Normal Bluetooth pairing can still work on such a phone.
+
+**Already using a debug build?** Android blocks updates signed with a different key. Note your custom shortcuts and trackball settings before uninstalling the old build. Uninstalling clears your preferences.
+
+<details>
+<summary>Build a debug APK from source (optional)</summary>
 
 Install Git, Bash, `zip`, JDK 17+ and Android SDK command-line tools. Set `JAVA_HOME` and `ANDROID_HOME` and add `sdkmanager` and `adb` to your PATH. Enable USB debugging on the phone, connect it and approve the computer when prompted.
 
@@ -35,6 +42,8 @@ adb install -r build/viboard-debug.apk
 ```
 
 The USB cable is only needed for installation. See [build and signing notes](docs/BUILD.md) for SDK selection, checks and updates.
+
+</details>
 
 ## Check the Bluetooth input connection
 
