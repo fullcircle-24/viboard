@@ -13,7 +13,7 @@ bash scripts/build-apk.sh --check
 
 The script packages the license files and third-party notices in the APK, then verifies the signature and ZIP alignment of `build/viboard-debug.apk`. The `--check` option also compiles and runs the JVM probes under `probes/`. Omit it for an APK-only build. The probes are excluded from the APK. A local debug key is generated in `.debug/` on the first build.
 
-The [CI workflow](../.github/workflows/android.yml) pins Temurin 21.0.11+10, Android 36 and Build Tools 36.1.0. The local script prefers these SDK packages. If either is missing, it looks for a newer stable platform or the newest installed stable Build Tools with the required executables. Set `ANDROID_COMPILE_SDK` (36 or higher) and `ANDROID_BUILD_TOOLS_VERSION` to select specific installed versions. The target SDK stays at 36.
+The [CI workflow](../.github/workflows/android.yml) pins Temurin 21.0.11, Android 36 and Build Tools 36.1.0. The local script prefers these SDK packages. If either is missing, it looks for a newer stable platform or the newest installed stable Build Tools with the required executables. Set `ANDROID_COMPILE_SDK` (36 or higher) and `ANDROID_BUILD_TOOLS_VERSION` to select specific installed versions. The target SDK stays at 36.
 
 ## Sign a release
 
