@@ -2,21 +2,21 @@
 
 # Viboard
 
-[简体中文](README.zh-CN.md) · [Install](#install) · [Controls](#controls) · [Privacy](PRIVACY.md)
+[简体中文](README.zh-CN.md) · [Install](#install) · [Hold to talk](#hold-to-talk) · [Quick Write](#claude-quick-write) · [Controls](#controls) · [Privacy](PRIVACY.md)
 
 **Dictate a prompt, move the pointer and press Enter without going back to your desk.**
 
-Viboard turns an Android phone into a Bluetooth remote for desktop dictation. Tap **Dictate** to trigger the shortcut on your computer, speak through the computer’s mic or headset, then check the text and tap Enter. Use the trackball to select the next field in Claude Code, Codex, Cursor or any other app.
+Viboard turns your Android phone into a Bluetooth remote for your computer. Slide your thumb over the trackball to put the cursor in Claude Code, Codex or Cursor. Use the mic key to start dictation, check the text on your screen and tap Enter.
+
+Speak into your computer’s mic or a headset paired with it. The phone sends shortcuts and mouse input over Bluetooth. No Viboard desktop client is required.
 
 <p align="center">
-  <img src="docs/images/home-en.webp" width="29%" alt="Viboard in the dark theme with the trackball, Dictate and Enter keys">
-  <img src="docs/images/keys-en.webp" width="29%" alt="Windows dictation shortcut set to Right Alt">
-  <img src="docs/images/trackball-en.webp" width="29%" alt="Trackball preview with sensitivity, acceleration, damping and haptics">
+  <img src="docs/images/home-en.webp" width="29%" alt="Viboard home with a trackball, Hold to talk and Enter">
+  <img src="docs/images/keys-en.webp" width="29%" alt="Mac key settings with Hold to talk assigned to Right Command">
+  <img src="docs/images/hold-en.webp" width="29%" alt="Hold to talk shortcuts with Right Command selected">
 </p>
 
-*Home, dictation shortcut and trackball preview on the Android emulator. [See the connected phone in the Chinese guide](README.zh-CN.md).*
-
-Use your computer’s existing dictation app for English, Chinese or any language it supports. The phone sends Bluetooth HID input and needs no Viboard desktop client. Stay within Bluetooth range and keep the screen in sight.
+*Android emulator with the Mac preset. To get the Hold to talk key shown here, choose a shortcut in Settings → Keys → Hold to talk. [See the Windows example](README.zh-CN.md).*
 
 ## Install
 
@@ -45,16 +45,28 @@ The **Dictate** key sends a shortcut. Viboard does not record or stream your voi
 ## Try your first prompt
 
 1. **Pair.** Open Viboard, allow Bluetooth access and tap **Settings → Device → Make discoverable**. Within 120 seconds, add the phone in the computer’s Bluetooth settings. Return to Viboard. If it hasn’t connected, choose **Paired computers → Connect HID** for the right computer. Wait for **HID connected**.
-2. **Match the shortcut.** Choose **Win** or **Mac** on the home screen. This selects key mappings. To change computers, use **Device**. Open **Settings → Keys → Dictation shortcut → Mic · Tap**. If your dictation app toggles on Right Alt, select **Right Alt** here too.
-3. **Try a blank document.** Slide on the ball and tap to place the cursor. Tap **Dictate**, wait for the computer’s dictation indicator and say “Summarize the changes in this branch.” Stop dictation as usual. Check the text on the computer, then press **Enter**. In a chat app Enter may submit immediately.
+2. **Match your computer.** Choose **Mac** or **Win** on the home screen. This selects a saved shortcut layout. To change the connected computer, use **Settings → Device → Paired computers**.
+3. **Choose how to dictate.** If one tap starts or stops dictation, set **Settings → Keys → Mic · Tap** to the same shortcut. The default is Left Option on Mac or Left Alt on Win. If you hold a key while speaking, [set up Hold to talk](#hold-to-talk).
+4. **Try a blank document.** Move the pointer with the trackball and tap to place the cursor. Tap **Dictate**. If you enabled **Hold to talk**, keep the mic key pressed while you speak. Wait for the dictation indicator on the computer, then speak. Check the text before tapping **Enter**. In a chat, Enter may send immediately.
 
-**If your app uses push-to-talk**, choose the same shortcut in **Settings → Keys → Hold to talk**. The home key changes to **Hold to talk**. Touch it to press the keys on the computer, speak into the computer’s mic or headset, then lift or slide off the button to release.
+### Hold to talk
 
-For example, if Sogou is set to Right Option, choose **Mac → Right Option**. To match the [default Claude Quick Write dictation shortcuts](https://support.claude.com/en/articles/18981055-use-quick-write-in-claude-desktop), choose **Right Command** on Mac or **Right Ctrl** in the Win preset for Windows or Linux X11. Check your desktop settings and avoid assigning the same shortcut to two apps.
+**Off by default.** Open **Settings → Keys → Hold to talk** and choose the exact key or combination your computer expects. Left and right modifiers are distinct. For example, if Sogou uses Right Option, select **Mac** on the home screen and **Right Option** here.
 
-Hold is off by default. Enabling it pauses tap and long press on that key and keeps FN available. Choose **Turn off hold** to restore your previous actions. Long press alone sends a single action when you lift your finger. Win and Mac settings are saved separately. Choose Left Option or Right Option on Mac, and Left Alt or Right Alt on Win. The computer can distinguish the two sides, so match the side your dictation app expects.
+Press the mic key to hold the shortcut. Lift your finger or slide off the key to release it. This pauses tap and long press on that key. FN still works. Choose **Turn off hold** to restore your earlier bindings. A long press by itself sends one shortcut when you lift your finger.
 
-Quick start appears on the home screen after your first HID connection. Choose **Set dictation shortcut** to edit the active tap or hold shortcut. Reopen the guide from **Settings → Device → Quick start**.
+#### Claude Quick Write
+
+In Claude Desktop, turn on **Dictate anywhere** under **Quick write**. Then choose one of the [default shortcuts](https://support.claude.com/en/articles/18981055-use-quick-write-in-claude-desktop) in Viboard’s **Hold to talk** settings.
+
+| Computer | Viboard preset | Dictate | Write for me by voice |
+| --- | --- | --- | --- |
+| macOS | Mac | Right Command | Right Command + Right Option |
+| Windows or Linux (X11) | Win | Right Ctrl | Right Ctrl + Right Shift |
+
+If you changed a shortcut in Claude, match that setting. Quick Write currently requires X11 on Linux. These are shortcut presets. End-to-end dictation with Claude has not been verified.
+
+Quick start appears after the first HID connection. Reopen it under **Settings → Device → Quick start** and choose **Set dictation shortcut** to edit the active tap or hold shortcut.
 
 ## Controls
 
@@ -66,7 +78,7 @@ Quick start appears on the home screen after your first HID connection. Choose *
 | Middle-click or switch input language | Tap the key to the right of the ball. Choose its action under **Settings → Keys → Right of the ball**. |
 | Zoom and switch desktops | Hold the right-side key for 0.45 s. Swipe up or down on a scale to zoom. Swipe inward from the left scale for the previous desktop or from the right for the next. Tap the locked key to exit. |
 | Switch apps | **FN + Space** sends Alt+Tab on Windows or Cmd+Tab on Mac. |
-| Tune movement | In **Settings → Trackball**, try sensitivity, acceleration, damping and haptics. **Move computer pointer** enables live movement for this visit. The preview sends no clicks. |
+| Tune movement | In [Settings → Trackball](docs/images/trackball-en.webp), try sensitivity, acceleration, damping and haptics. **Move computer pointer** enables live movement for this visit. The preview sends no clicks. |
 | Change appearance | Choose a theme and English, Chinese or the system language under **Settings → Display**. |
 
 Viboard can’t read your computer’s focus or active input language. If `/` produces `、`, switch input on the computer or configure the right-side key to send its input shortcut. Check the computer’s language indicator before entering a slash command.
@@ -83,6 +95,8 @@ Viboard can’t read your computer’s focus or active input language. If `/` pr
 
 <details>
 <summary>Troubleshooting and shortcut details</summary>
+
+- **Switching computers.** Select the target under **Settings → Device → Paired computers**. If the connection buttons are disabled after visiting Android Bluetooth settings, return to Viboard and allow a moment for HID to register again. Switching from Linux back to a Mac still needs a hardware retest.
 
 - **HID timed out** means Android did not supply the HID Device service within 10 seconds. Viboard continues automatically if the service arrives later. If it persists, check whether the phone supports acting as a Bluetooth keyboard and mouse.
 - If the phone was paired before HID was ready, remove the pairing on the computer and pair again with Viboard open. If more than one new host is found, select the intended one manually. **HID registered** alone does not mean the computer is connected.
