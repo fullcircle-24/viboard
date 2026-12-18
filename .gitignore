@@ -25,7 +25,7 @@ keystore.properties
 .DS_Store
 ._*
 
-# Local test evidence, HDE control plane, and device logs
+# Local test artifacts and project notes
 automation/
 AGENTS.md
 LONG_RUNNING_DELIVERY_PLAN.md
