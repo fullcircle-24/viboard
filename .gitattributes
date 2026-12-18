@@ -1,0 +1,6 @@
+automation/ export-ignore
+AGENTS.md export-ignore
+LONG_RUNNING_DELIVERY_PLAN.md export-ignore
+docs/visual_draft/ export-ignore
+img/ export-ignore
+build_harmony/ export-ignore

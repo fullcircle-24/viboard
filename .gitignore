@@ -1,0 +1,43 @@
+# Android build outputs
+build/
+build_harmony/
+out/
+.debug/
+*.apk
+*.aab
+*.idsig
+*.dex
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.key
+*.pem
+*.pass
+keystore.properties
+.env
+.env.*
+
+# IDE / system files
+*.iml
+.gradle/
+.idea/
+.DS_Store
+._*
+
+# Local test evidence, HDE control plane, and device logs
+automation/
+AGENTS.md
+LONG_RUNNING_DELIVERY_PLAN.md
+
+# Design workbench assets. Runtime assets live under res/.
+img/
+videos/
+docs/hde/
+docs/visual_draft/
+
+# Private release notes and icon studies
+docs/open-source-staging-manifest.md
+docs/open-source-release-checklist.md
+docs/assets/icon_concepts/
+docs/assets/viboard_app_icon_concept_*.png
