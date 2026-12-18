@@ -112,7 +112,9 @@ final class ControlButtonPainter {
             bottom = mix(bottom, finish.accent, active ? .16f : .06f);
         }
         if (pressed) {
-            top = mix(bottom, finish.edge, .24f);
+            int tint = action ? finish.actionInk : finish.accent;
+            top = mix(bottom, tint, action ? .23f : .20f);
+            bottom = mix(bottom, tint, .10f);
         }
 
         paint.setStyle(Paint.Style.FILL);
@@ -143,7 +145,14 @@ final class ControlButtonPainter {
         paint.setColor(active ? finish.accent : action ? 0x23000000
                 : finish.dark() ? 0xff090b0e : alpha(finish.secondary, 62));
         canvas.drawRoundRect(face, radius, radius, paint);
-        if (!active && !pressed) {
+        if (pressed) {
+            float inset = Math.max(px * 2f, radius * .105f);
+            rim.set(face);
+            rim.inset(inset, inset);
+            paint.setStrokeWidth(px * 1.65f);
+            paint.setColor(alpha(action ? finish.actionInk : finish.accent, action ? 196 : 172));
+            canvas.drawRoundRect(rim, radius - inset, radius - inset, paint);
+        } else if (!active) {
             rim.set(face);
             rim.inset(px, px);
             paint.setColor(action ? 0x3dffffff : finish.dark() ? 0x28ffffff : 0xd0ffffff);

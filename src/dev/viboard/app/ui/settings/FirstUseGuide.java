@@ -14,8 +14,12 @@ import android.widget.TextView;
 
 import dev.viboard.app.R;
 import dev.viboard.app.i18n.UiText;
+import dev.viboard.app.profile.ShortcutLabels;
 import dev.viboard.app.profile.HostProfileDefaults;
 import dev.viboard.app.profile.KeyboardDeckAction;
+import dev.viboard.app.profile.KeyboardDeckDefaults;
+import dev.viboard.app.profile.KeyboardDeckProfile;
+import dev.viboard.app.profile.KeyboardDeckSlot;
 import dev.viboard.app.profile.KeyboardDeckActionKind;
 import dev.viboard.app.theme.ThemeTokens;
 import dev.viboard.app.ui.main.ControlButtonView;
@@ -54,7 +58,7 @@ public final class FirstUseGuide {
         return true;
     }
 
-    public void show(ThemeTokens theme, String host, KeyboardDeckAction tap, boolean auto,
+    public void show(ThemeTokens theme, String host, KeyboardDeckProfile deck, boolean auto,
             Runnable configure) {
         if (dialog != null || activity.isFinishing() || activity.isDestroyed()
                 || !activity.hasWindowFocus() || (auto && !unseen())) return;
@@ -83,9 +87,12 @@ public final class FirstUseGuide {
         LinearLayout mic = item(u, items, ControlButtonView.ICON_MIC, R.string.guide_voice,
                 R.string.guide_voice_body);
         String preset = HostProfileDefaults.WINDOWS_ID.equals(host) ? "Win" : "Mac";
-        String shortcut = tap.kind() == KeyboardDeckActionKind.KEYBOARD_SHORTCUT
-                ? u.strings.label(tap.label()) : u.t(R.string.guide_unset);
-        u.add(mic, u.text(preset + "  ·  " + u.t(R.string.tap) + "  ·  " + shortcut,
+        boolean hold = deck.hasHold(KeyboardDeckDefaults.KEY_MIC);
+        KeyboardDeckAction action = deck.actionFor(KeyboardDeckDefaults.KEY_MIC,
+                hold ? KeyboardDeckSlot.HOLD : KeyboardDeckSlot.NORMAL);
+        String shortcut = action.kind() == KeyboardDeckActionKind.KEYBOARD_SHORTCUT
+                ? u.strings.label(ShortcutLabels.forHost(action, HostProfileDefaults.WINDOWS_ID.equals(host))) : u.t(R.string.guide_unset);
+        u.add(mic, u.text(preset + "  ·  " + u.t(hold ? R.string.label_hold : R.string.tap) + "  ·  " + shortcut,
                 14, u.colors.accent, true), 8);
         u.divider(items);
         item(u, items, ControlButtonView.ICON_HOLD, R.string.guide_ball, R.string.guide_ball_body);

@@ -36,6 +36,10 @@ public final class KeyboardDeckProfile {
         return bindingFor(keyId).actionFor(slot);
     }
 
+    public boolean hasHold(String keyId) {
+        return actionFor(keyId, KeyboardDeckSlot.HOLD).kind() == KeyboardDeckActionKind.KEYBOARD_SHORTCUT;
+    }
+
     public KeyboardDeckProfile withAction(
             String keyId,
             KeyboardDeckSlot slot,

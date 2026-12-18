@@ -1,20 +1,28 @@
 package dev.viboard.app.profile;
 
+import dev.viboard.app.hid.HidReports;
+
 public final class KeyboardDeckBinding {
     private final String keyId;
     private final KeyboardDeckAction normalAction;
     private final KeyboardDeckAction fnAction;
     private final KeyboardDeckAction longPressAction;
+    private final KeyboardDeckAction holdAction;
 
     private KeyboardDeckBinding(
             String keyId,
             KeyboardDeckAction normalAction,
             KeyboardDeckAction fnAction,
-            KeyboardDeckAction longPressAction) {
+            KeyboardDeckAction longPressAction,
+            KeyboardDeckAction holdAction) {
         this.keyId = requireKeyId(keyId);
         this.normalAction = safeAction(normalAction);
         this.fnAction = safeAction(fnAction);
         this.longPressAction = safeAction(longPressAction);
+        this.holdAction = !KeyboardDeckDefaults.KEY_FN.equals(keyId) && holdAction != null
+                && holdAction.kind() == KeyboardDeckActionKind.KEYBOARD_SHORTCUT
+                && HidReports.validShortcut(holdAction.modifier(), holdAction.usage())
+                ? holdAction : KeyboardDeckAction.disabled();
     }
 
     public static KeyboardDeckBinding of(
@@ -22,7 +30,7 @@ public final class KeyboardDeckBinding {
             KeyboardDeckAction normalAction,
             KeyboardDeckAction fnAction,
             KeyboardDeckAction longPressAction) {
-        return new KeyboardDeckBinding(keyId, normalAction, fnAction, longPressAction);
+        return new KeyboardDeckBinding(keyId, normalAction, fnAction, longPressAction, null);
     }
 
     public String keyId() {
@@ -49,18 +57,17 @@ public final class KeyboardDeckBinding {
         if (safeSlot == KeyboardDeckSlot.LONG_PRESS) {
             return longPressAction;
         }
+        if (safeSlot == KeyboardDeckSlot.HOLD) return holdAction;
         return normalAction;
     }
 
     public KeyboardDeckBinding withAction(KeyboardDeckSlot slot, KeyboardDeckAction action) {
         KeyboardDeckSlot safeSlot = slot == null ? KeyboardDeckSlot.NORMAL : slot;
-        if (safeSlot == KeyboardDeckSlot.FN) {
-            return new KeyboardDeckBinding(keyId, normalAction, safeAction(action), longPressAction);
-        }
-        if (safeSlot == KeyboardDeckSlot.LONG_PRESS) {
-            return new KeyboardDeckBinding(keyId, normalAction, fnAction, safeAction(action));
-        }
-        return new KeyboardDeckBinding(keyId, safeAction(action), fnAction, longPressAction);
+        return new KeyboardDeckBinding(keyId,
+                safeSlot == KeyboardDeckSlot.NORMAL ? action : normalAction,
+                safeSlot == KeyboardDeckSlot.FN ? action : fnAction,
+                safeSlot == KeyboardDeckSlot.LONG_PRESS ? action : longPressAction,
+                safeSlot == KeyboardDeckSlot.HOLD ? action : holdAction);
     }
 
     private static KeyboardDeckAction safeAction(KeyboardDeckAction action) {

@@ -21,6 +21,11 @@ public final class HidReports {
     public static final int KEY_RIGHT = 0x4F;
     public static final int KEY_LEFT = 0x50;
 
+    /** The descriptor supports eight modifier bits and non-error usages through 0x65. */
+    public static boolean validShortcut(int modifier, int usage) {
+        return (modifier & ~0xff) == 0 && (usage == 0 ? modifier != 0 : usage >= 4 && usage <= 0x65);
+    }
+
     public static int clampRelativeReportValue(int value) {
         return Math.max(-127, Math.min(127, value));
     }

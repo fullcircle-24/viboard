@@ -2,6 +2,7 @@ package dev.viboard.app.ui.settings;
 
 import dev.viboard.app.hid.HidReports;
 import dev.viboard.app.hid.HidUsage;
+import dev.viboard.app.profile.ShortcutLabels;
 import dev.viboard.app.profile.KeyboardDeckAction;
 
 final class ActionPickerSheetOptions {
@@ -24,8 +25,8 @@ final class ActionPickerSheetOptions {
         return new ActionPickerOption[] {
                 shortcut("Shift", HidReports.MOD_LEFT_SHIFT, 0),
                 shortcut("Ctrl", HidReports.MOD_LEFT_CTRL, 0),
-                shortcut("Left Alt", HidReports.MOD_LEFT_ALT, 0),
-                shortcut("Right Alt", HidReports.MOD_RIGHT_ALT, 0),
+                shortcut(ShortcutLabels.alt(windows, false), HidReports.MOD_LEFT_ALT, 0),
+                shortcut(ShortcutLabels.alt(windows, true), HidReports.MOD_RIGHT_ALT, 0),
                 shortcut(gui, HidReports.MOD_LEFT_GUI, 0),
                 shortcut("Backslash", 0, HidUsage.KEY_BACKSLASH),
                 shortcut(gui + "+C", HidReports.MOD_LEFT_GUI, HidReports.KEY_C),
@@ -41,7 +42,7 @@ final class ActionPickerSheetOptions {
                 shortcut(gui + "+Tab", HidReports.MOD_LEFT_GUI, HidUsage.KEY_TAB),
                 shortcut("Ctrl+Space", HidReports.MOD_LEFT_CTRL, HidUsage.KEY_SPACE),
                 shortcut(gui + "+Enter", HidReports.MOD_LEFT_GUI, HidUsage.KEY_ENTER),
-                shortcut("Alt+Tab", HidReports.MOD_LEFT_ALT, HidUsage.KEY_TAB)
+                shortcut(windows ? "Alt+Tab" : "Option+Tab", HidReports.MOD_LEFT_ALT, HidUsage.KEY_TAB)
         };
     }
 

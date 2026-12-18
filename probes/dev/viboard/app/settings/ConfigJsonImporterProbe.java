@@ -38,6 +38,9 @@ public final class ConfigJsonImporterProbe {
         assertEquals("/autocomplete", schema.keyboardDeckProfile()
                 .actionFor(KeyboardDeckDefaults.KEY_SPACE, KeyboardDeckSlot.LONG_PRESS)
                 .text(), "long press text");
+        KeyboardDeckAction hold = schema.keyboardDeckProfile()
+                .actionFor(KeyboardDeckDefaults.KEY_MIC, KeyboardDeckSlot.HOLD);
+        if (hold.modifier() != 192 || hold.usage() != 0) throw new AssertionError("held modifier chord");
         assertEquals(HostProfileDefaults.LINUX_ID, schema.hostProfileId(), "host");
     }
 
@@ -86,6 +89,8 @@ public final class ConfigJsonImporterProbe {
                         CommandPadCommand.of("Quote",
                                 CommandPadAction.textCommand("/say \"hi\"", true, false)));
         KeyboardDeckProfile keyboardDeck = KeyboardDeckProfile.defaults()
+                .withAction(KeyboardDeckDefaults.KEY_MIC, KeyboardDeckSlot.HOLD,
+                        KeyboardDeckAction.keyboardShortcut("Right Command+Right Option", 192, 0))
                 .withAction(KeyboardDeckDefaults.KEY_SPACE, KeyboardDeckSlot.LONG_PRESS,
                         KeyboardDeckAction.textCommand("Autocomplete prompt", "/autocomplete", true));
         return ConfigSchema.snapshot(

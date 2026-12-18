@@ -62,6 +62,10 @@ final class DeviceStatusPresenter {
         if (state == null) {
             return "No host";
         }
+        // Keep complete status messages intact for translation. Only parse host labels.
+        if (state.title().equals(state.detail())) {
+            return state.title();
+        }
         if (state.kind() == ConnectionState.Kind.CONNECTED
                 || state.kind() == ConnectionState.Kind.REGISTERED
                 || state.kind() == ConnectionState.Kind.CONNECTING
@@ -124,7 +128,7 @@ final class DeviceStatusPresenter {
             return "No connect attempt yet.";
         }
         String detail = state.detail() == null ? "" : state.detail();
-        if (detail.length() == 0) {
+        if (detail.isEmpty() || detail.equals(state.title())) {
             return state.title();
         }
         return state.title() + ": " + detail;

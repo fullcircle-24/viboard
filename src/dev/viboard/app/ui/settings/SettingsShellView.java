@@ -142,7 +142,7 @@ public final class SettingsShellView extends LinearLayout {
 
     public void openDictationShortcut() {
         selectedTab = Tab.KEYS;
-        keys.editMicTap();
+        keys.editMic();
     }
 
     public void setSelectedTab(Tab tab) {
@@ -154,7 +154,7 @@ public final class SettingsShellView extends LinearLayout {
 
     public boolean back() {
         if (page == 0) return false;
-        showPage(0);
+        showPage(page == R.string.hold_shortcut ? R.string.edit_deck : 0);
         return true;
     }
 

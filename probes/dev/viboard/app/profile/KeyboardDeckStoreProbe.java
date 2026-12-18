@@ -18,6 +18,17 @@ public final class KeyboardDeckStoreProbe {
                 "host-specific storage");
         FakeSharedPreferences winPrefs = new FakeSharedPreferences(true);
         verifyWindowsUpgrade();
+        KeyboardDeckStore saved = new KeyboardDeckStore(new FakeSharedPreferences(true));
+        assertFalse(saved.load().hasHold("MIC"), "hold is opt-in");
+        assertTrue(saved.save(saved.load().withAction("MIC", KeyboardDeckSlot.HOLD,
+                KeyboardDeckAction.keyboardShortcut("Right Command", 128, 0))
+                .withAction("MIC", KeyboardDeckSlot.NORMAL,
+                        KeyboardDeckAction.keyboardShortcut("Right Option", 64, 0))), "save hold and tap");
+        assertShortcut(saved.load().actionFor("MIC", KeyboardDeckSlot.HOLD), 128, 0, "Right Command");
+        assertTrue(saved.save(saved.load().withAction("MIC", KeyboardDeckSlot.HOLD,
+                KeyboardDeckAction.disabled())), "turn off hold");
+        assertFalse(saved.load().hasHold("MIC"), "hold stays off");
+        assertShortcut(saved.load().actionFor("MIC", KeyboardDeckSlot.NORMAL), 64, 0, "Right Option");
         KeyboardDeckStore windows = new KeyboardDeckStore(winPrefs, win);
         assertShortcut(windows.load().actionFor("SPACE", KeyboardDeckSlot.FN),
                 HidReports.MOD_LEFT_ALT, HidUsage.KEY_TAB, "Alt+Tab");

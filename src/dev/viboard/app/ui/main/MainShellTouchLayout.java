@@ -2,6 +2,7 @@ package dev.viboard.app.ui.main;
 
 import android.content.Context;
 import android.view.HapticFeedbackConstants;
+import android.view.View;
 import android.view.MotionEvent;
 import android.view.ViewConfiguration;
 
@@ -47,6 +48,8 @@ public class MainShellTouchLayout extends MainShellLayout {
 
         void onCommandPad(int index);
 
+        boolean beginKeyHold(KeyboardDeckLayout.Entry entry);
+        void endKeyHold();
         void onKeyboardDeckKey(KeyboardDeckLayout.Entry entry, KeyboardDeckSlot slot);
 
         void onFnStart(long nowMs);
@@ -78,7 +81,7 @@ public class MainShellTouchLayout extends MainShellLayout {
     private boolean edgeTrackballActive;
     private boolean edgeTrackballScroll;
     private boolean keyboardDeckTouchActive;
-    private boolean keyboardDeckTouchCancelled;
+    private boolean keyboardDeckTouchConsumed;
     private long keyboardDeckTouchDownMs;
     private KeyboardDeckLayout.Entry keyboardDeckTouchEntry;
 
@@ -133,7 +136,10 @@ public class MainShellTouchLayout extends MainShellLayout {
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         int actionType = event.getActionMasked();
-        if (actionType == MotionEvent.ACTION_DOWN) ignoreUntilDown = false;
+        if (actionType == MotionEvent.ACTION_DOWN) {
+            if (keyboardDeckTouchActive) cancelContact();
+            ignoreUntilDown = false;
+        }
         if (ignoreUntilDown) return true;
         float x = toDesignX(event.getX());
         float y = toDesignY(event.getY());
@@ -142,8 +148,8 @@ public class MainShellTouchLayout extends MainShellLayout {
             case MotionEvent.ACTION_DOWN:
                 feedback.start();
                 initialTap = HomeTouchMap.tapAt(themeTokens, x, y);
-                ControlButtonView hitControl = findControlAt(x, y);
-                if (hitControl == null && StitchHomeLayoutSpec.sendButton().contains(x, y)) {
+                View hitControl = findControlAt(x, y);
+                if (hitControl == null && initialTap != HomeTouchMap.NO_TAP) {
                     initialTap = HomeTouchMap.NO_TAP;
                 }
                 if (KeyboardDeckReferenceBounds.isFnKey(themeTokens, x, y)) {
@@ -257,7 +263,8 @@ public class MainShellTouchLayout extends MainShellLayout {
         holdTouchActive = holdTrackballActive = holdTrackballMoved = false;
         cancelModePress();
         if (edgeTrackballActive) finishEdgeTrackballTouch();
-        keyboardDeckTouchActive = keyboardDeckTouchCancelled = false;
+        if (keyboardDeckTouchActive) delegate.endKeyHold();
+        keyboardDeckTouchActive = keyboardDeckTouchConsumed = false;
         keyboardDeckTouchEntry = null;
         setPressedControl(null);
     }
@@ -272,7 +279,7 @@ public class MainShellTouchLayout extends MainShellLayout {
         if (trackballOverlay != null) trackballOverlay.endPress();
     }
 
-    private void startHoldTouch(long nowMs, ControlButtonView hitControl) {
+    private void startHoldTouch(long nowMs, View hitControl) {
         if (!delegate.canSendReportsNow()) {
             delegate.onHoldUnavailable();
             setPressedControl(null);
@@ -293,7 +300,7 @@ public class MainShellTouchLayout extends MainShellLayout {
         setPressedControl(hitControl);
     }
 
-    private void startModeTouch(MotionEvent event, ControlButtonView button) {
+    private void startModeTouch(MotionEvent event, View button) {
         if (holdState.isMouseDown()) {
             delegate.onHoldAction(holdState.unlock());
             return;
@@ -340,9 +347,9 @@ public class MainShellTouchLayout extends MainShellLayout {
     private void startKeyboardDeckTouch(
             KeyboardDeckLayout.Entry entry,
             long nowMs,
-            ControlButtonView hitControl) {
+            View hitControl) {
         keyboardDeckTouchActive = true;
-        keyboardDeckTouchCancelled = false;
+        keyboardDeckTouchConsumed = delegate.beginKeyHold(entry);
         keyboardDeckTouchEntry = entry;
         keyboardDeckTouchDownMs = nowMs;
         trackballInterpreter.cancel();
@@ -351,7 +358,8 @@ public class MainShellTouchLayout extends MainShellLayout {
 
     private void handleKeyboardDeckTouchMove(float x, float y) {
         if (keyboardDeckTouchEntry == null || !isInsideDeckEntry(x, y, keyboardDeckTouchEntry)) {
-            keyboardDeckTouchCancelled = true;
+            delegate.endKeyHold();
+            keyboardDeckTouchConsumed = true;
             setPressedControl(null);
         }
     }
@@ -360,16 +368,15 @@ public class MainShellTouchLayout extends MainShellLayout {
         KeyboardDeckLayout.Entry entry = keyboardDeckTouchEntry;
         boolean inside = entry != null && isInsideDeckEntry(x, y, entry);
         boolean longPress = nowMs - keyboardDeckTouchDownMs >= KEYBOARD_DECK_LONG_PRESS_MS;
+        delegate.endKeyHold();
         keyboardDeckTouchActive = false;
         keyboardDeckTouchEntry = null;
-        if (!keyboardDeckTouchCancelled && inside && entry != null) {
+        if (!keyboardDeckTouchConsumed && inside && entry != null) {
             delegate.onKeyboardDeckKey(entry,
                     longPress ? KeyboardDeckSlot.LONG_PRESS : KeyboardDeckSlot.NORMAL);
-            performHapticFeedback(longPress
-                    ? HapticFeedbackConstants.LONG_PRESS
-                    : HapticFeedbackConstants.CLOCK_TICK);
+            if (longPress) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         }
-        keyboardDeckTouchCancelled = false;
+        keyboardDeckTouchConsumed = false;
     }
 
     private boolean isInsideDeckEntry(float x, float y, KeyboardDeckLayout.Entry entry) {

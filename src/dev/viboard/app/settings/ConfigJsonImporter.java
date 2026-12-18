@@ -5,6 +5,7 @@ import dev.viboard.app.profile.CommandPadCommand;
 import dev.viboard.app.profile.CommandPadLayer;
 import dev.viboard.app.profile.CommandPadProfileSet;
 import dev.viboard.app.profile.HostProfileDefaults;
+import dev.viboard.app.hid.HidReports;
 import dev.viboard.app.profile.KeyboardDeckAction;
 import dev.viboard.app.profile.KeyboardDeckActionKind;
 import dev.viboard.app.profile.KeyboardDeckDefaults;
@@ -202,7 +203,8 @@ public final class ConfigJsonImporter {
         if (kind == KeyboardDeckActionKind.KEYBOARD_SHORTCUT) {
             int modifier = Math.max(0, intField(object, "modifier", 0));
             int usage = intField(object, "usage", -1);
-            return usage > 0 ? KeyboardDeckAction.keyboardShortcut(label, modifier, usage) : null;
+            return HidReports.validShortcut(modifier, usage)
+                    ? KeyboardDeckAction.keyboardShortcut(label, modifier, usage) : null;
         }
         if (kind == KeyboardDeckActionKind.TEXT_COMMAND) {
             String text = boundedString(object, "text", MAX_TEXT_LENGTH);
@@ -240,6 +242,7 @@ public final class ConfigJsonImporter {
         if ("fn".equals(value)) {
             return KeyboardDeckSlot.FN;
         }
+        if ("hold".equals(value)) return KeyboardDeckSlot.HOLD;
         if ("long_press".equals(value)) {
             return KeyboardDeckSlot.LONG_PRESS;
         }

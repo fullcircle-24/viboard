@@ -66,7 +66,10 @@ final class KeyboardDeckPersistence {
                     binding.keyId(),
                     KeyboardDeckSlot.LONG_PRESS,
                     binding.longPressAction(), legacy);
-            bindings[i] = KeyboardDeckBinding.of(binding.keyId(), normal, fn, longPress);
+            KeyboardDeckAction hold = loadAction(preferences, binding.keyId(), KeyboardDeckSlot.HOLD,
+                    binding.actionFor(KeyboardDeckSlot.HOLD), legacy);
+            bindings[i] = KeyboardDeckBinding.of(binding.keyId(), normal, fn, longPress)
+                    .withAction(KeyboardDeckSlot.HOLD, hold);
         }
         KeyboardDeckProfile result = KeyboardDeckProfile.of(bindings);
         if (stored) {
@@ -84,9 +87,9 @@ final class KeyboardDeckPersistence {
         KeyboardDeckProfile safeProfile = profile == null ? KeyboardDeckProfile.defaults() : profile;
         Editor editor = preferences.edit();
         for (KeyboardDeckBinding binding : safeProfile.bindings()) {
-            saveAction(editor, binding.keyId(), KeyboardDeckSlot.NORMAL, binding.normalAction());
-            saveAction(editor, binding.keyId(), KeyboardDeckSlot.FN, binding.fnAction());
-            saveAction(editor, binding.keyId(), KeyboardDeckSlot.LONG_PRESS, binding.longPressAction());
+            for (KeyboardDeckSlot slot : KeyboardDeckSlot.values()) {
+                saveAction(editor, binding.keyId(), slot, binding.actionFor(slot));
+            }
         }
         return editor.putString(VERSION, CURRENT);
     }
@@ -111,6 +114,9 @@ final class KeyboardDeckPersistence {
                     field(keyId, slot, "send_enter"),
                     String.valueOf(fallback.sendEnterAfter())));
             String actionId = preferences.getString(field(keyId, slot, "action_id"), fallback.actionId());
+            if (slot == KeyboardDeckSlot.HOLD && !HidReports.validShortcut(modifier, usage)) {
+                return fallback;
+            }
             KeyboardDeckAction candidate = sanitize(
                     KeyboardDeckAction.raw(kind, label, modifier, usage, text, sendEnter, actionId),
                     fallback);

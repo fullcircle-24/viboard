@@ -18,6 +18,7 @@ import java.util.function.IntConsumer;
 
 import dev.viboard.app.R;
 import dev.viboard.app.settings.SideKeyStore;
+import dev.viboard.app.profile.ShortcutLabels;
 import dev.viboard.app.profile.SideKey;
 import dev.viboard.app.ReleaseFeatureFlags;
 import dev.viboard.app.profile.CommandPadCommand;
@@ -42,6 +43,8 @@ final class SettingsKeysPage {
     private final KeyboardDeckStore store;
     private final boolean windows;
     private final SideKeyStore sideKey;
+    private String holdKey;
+    private String holdCaption;
     private KeyboardDeckSlot voiceSlot = KeyboardDeckSlot.NORMAL;
     ToolProfileSet tools = ToolProfileDefaults.profileSet();
     CommandPadProfileSet commands = CommandPadProfileSet.defaults();
@@ -60,18 +63,22 @@ final class SettingsKeysPage {
         deck = store.load();
     }
 
-    void editMicTap() {
-        voiceSlot = KeyboardDeckSlot.NORMAL;
+    void editMic() {
+        voiceSlot = deck.hasHold(KeyboardDeckDefaults.KEY_MIC) ? KeyboardDeckSlot.HOLD : KeyboardDeckSlot.NORMAL;
         open.accept(R.string.voice_shortcut);
     }
 
     void draw(SettingsUi ui, LinearLayout parent, int page) {
         u = ui;
-        if (page == R.string.voice_shortcut) {
-            KeyboardDeckAction current = deck.actionFor(KeyboardDeckDefaults.KEY_MIC, voiceSlot);
-            new VoiceShortcutEditor(u, windows, voiceLabel(voiceSlot), current, describe(current),
-                    action -> {
-                        if (save(KeyboardDeckDefaults.KEY_MIC, voiceSlot, action)) open.accept(0);
+        if (page == R.string.voice_shortcut || page == R.string.hold_shortcut) {
+            boolean fromDeck = page == R.string.hold_shortcut;
+            String key = fromDeck ? holdKey : KeyboardDeckDefaults.KEY_MIC;
+            KeyboardDeckSlot layer = fromDeck ? KeyboardDeckSlot.HOLD : voiceSlot;
+            String caption = fromDeck ? holdCaption : voiceLabel(layer);
+            KeyboardDeckAction current = deck.actionFor(key, layer);
+            new VoiceShortcutEditor(u, windows, caption, current, describe(current, layer),
+                    layer == KeyboardDeckSlot.HOLD, action -> {
+                        if (save(key, layer, action)) open.accept(fromDeck ? R.string.edit_deck : 0);
                     }).draw(parent);
         } else if (page == R.string.edit_commands) {
             commands(parent);
@@ -80,15 +87,17 @@ final class SettingsKeysPage {
         } else {
             u.section(parent, R.string.voice_shortcut).append(windows ? "  ·  Win" : "  ·  Mac");
             LinearLayout mic = u.card(parent);
-            for (KeyboardDeckSlot layer : KeyboardDeckSlot.values()) {
+            for (KeyboardDeckSlot layer : new KeyboardDeckSlot[]{KeyboardDeckSlot.NORMAL,
+                    KeyboardDeckSlot.HOLD, KeyboardDeckSlot.LONG_PRESS, KeyboardDeckSlot.FN}) {
                 if (mic.getChildCount() > 0) u.divider(mic);
-                bindingRow(mic, voiceLabel(layer), deck.actionFor(KeyboardDeckDefaults.KEY_MIC, layer),
+                bindingRow(mic, voiceLabel(layer), KeyboardDeckDefaults.KEY_MIC, layer,
                         () -> {
                             voiceSlot = layer;
                             open.accept(R.string.voice_shortcut);
                         });
             }
-            u.note(parent, R.string.voice_hint);
+            u.note(parent, deck.hasHold(KeyboardDeckDefaults.KEY_MIC)
+                    ? R.string.hold_active : R.string.voice_hint);
             new SideKeyEditor(sideKey, windows, () -> deck).draw(u, parent);
             u.section(parent, R.string.shortcuts);
             LinearLayout rows = u.card(parent);
@@ -199,38 +208,57 @@ final class SettingsKeysPage {
     }
 
     private void shortcuts(LinearLayout parent) {
-        u.add(parent, u.segments(new String[]{u.t(R.string.tap), "FN", u.t(R.string.long_press)},
+        u.add(parent, u.segments(new String[]{u.t(R.string.tap), "FN", u.t(R.string.long_press),
+                        u.t(R.string.label_hold)},
                 slot.ordinal(), i -> {
                     slot = KeyboardDeckSlot.values()[i];
                     open.accept(R.string.edit_deck);
                 }), 8);
-        u.note(parent, R.string.key_config);
+        u.note(parent, slot == KeyboardDeckSlot.HOLD ? R.string.hold_hint : R.string.key_config);
         LinearLayout list = u.card(parent);
         for (KeyboardDeckLayout.Entry entry : KeyboardDeckLayout.entries()) {
             if (entry.key() == KeyboardDeckLayout.Key.FN) continue;
             String id = entry.key().name();
             if (list.getChildCount() > 0) u.divider(list);
             String name = keyCaption(id, entry.label());
-            bindingRow(list, name, deck.actionFor(id, slot), () ->
-                    chooseAction(id, () -> open.accept(R.string.edit_deck)));
+            bindingRow(list, name, id, slot, () -> {
+                if (slot == KeyboardDeckSlot.HOLD) {
+                    holdKey = id;
+                    holdCaption = name;
+                    open.accept(R.string.hold_shortcut);
+                } else {
+                    chooseAction(id, () -> open.accept(R.string.edit_deck));
+                }
+            });
         }
     }
 
     private String voiceLabel(KeyboardDeckSlot layer) {
         String mic = u.strings.label("Mic");
         if (layer == KeyboardDeckSlot.FN) return "FN + " + mic;
-        return mic + " · " + u.t(layer == KeyboardDeckSlot.NORMAL ? R.string.tap : R.string.long_press);
+        if (layer == KeyboardDeckSlot.HOLD) return u.t(R.string.hold_to_talk);
+        if (layer == KeyboardDeckSlot.LONG_PRESS) return u.t(R.string.voice_long_once);
+        return mic + " · " + u.t(R.string.tap);
     }
 
-    private void bindingRow(LinearLayout list, String label, KeyboardDeckAction action, Runnable click) {
-        LinearLayout row = u.row(list, label, null, click);
-        TextView value = u.text(describe(action), 14, u.colors.accent, true);
+    private void bindingRow(LinearLayout list, String label, String id, KeyboardDeckSlot layer,
+            Runnable click) {
+        boolean paused = deck.hasHold(id)
+                && (layer == KeyboardDeckSlot.NORMAL || layer == KeyboardDeckSlot.LONG_PRESS);
+        String hint = paused ? u.t(R.string.hold_paused) : null;
+        if (layer == KeyboardDeckSlot.HOLD && id.equals(KeyboardDeckDefaults.KEY_MIC)) {
+            hint = u.t(R.string.hold_until_release);
+        }
+        LinearLayout row = u.row(list, label, hint, click);
+        TextView value = u.text(describe(deck.actionFor(id, layer), layer), 14,
+                paused ? u.colors.secondary : u.colors.accent, true);
         value.setMaxWidth((int) (u.context.getResources().getDisplayMetrics().widthPixels * .45));
         row.addView(value, row.getChildCount() - 1);
     }
 
     private boolean save(String id, KeyboardDeckSlot layer, KeyboardDeckAction action) {
-        if (KeyboardDeckDefaults.KEY_MIC.equals(id) && layer == KeyboardDeckSlot.NORMAL) {
+        if (KeyboardDeckDefaults.KEY_MIC.equals(id)
+                && (layer == KeyboardDeckSlot.NORMAL || layer == KeyboardDeckSlot.HOLD)) {
             SideKey current = sideKey.load(deck);
             if (!current.middle && current.input.matches(action)) {
                 android.widget.Toast.makeText(u.context, u.t(R.string.side_conflict),
@@ -259,10 +287,12 @@ final class SettingsKeysPage {
         }
     }
 
-    private String describe(KeyboardDeckAction a) {
+    private String describe(KeyboardDeckAction a, KeyboardDeckSlot layer) {
         if (a.kind() == KeyboardDeckActionKind.TEXT_COMMAND) return a.text();
-        if (a.kind() == KeyboardDeckActionKind.DISABLED) return u.t(R.string.disabled);
-        return u.strings.label(a.label());
+        if (a.kind() == KeyboardDeckActionKind.DISABLED) {
+            return u.t(layer == KeyboardDeckSlot.HOLD ? R.string.off : R.string.disabled);
+        }
+        return u.strings.label(ShortcutLabels.forHost(a, windows));
     }
 
     private void chooseAction(String id, Runnable done) {

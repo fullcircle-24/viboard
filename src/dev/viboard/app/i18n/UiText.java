@@ -73,6 +73,7 @@ public final class UiText {
             case "Delete": return get(R.string.label_delete);
             case "Space": return get(R.string.label_space);
             case "Dictate": return get(R.string.dictate);
+            case "Hold to talk": return get(R.string.hold_to_talk);
             case "Mic": return get(R.string.label_mic);
             case "MIC": return get(R.string.label_mic_alt);
             case "Enter": return get(R.string.label_enter);
@@ -88,6 +89,9 @@ public final class UiText {
             case "Requesting HID profile": return get(R.string.label_requesting_hid_profile);
             case "HID profile ready": return get(R.string.label_hid_profile_ready);
             case "HID registered": return get(R.string.label_hid_registered);
+            case "Disconnecting host": return get(R.string.disconnecting_host);
+            case "Previous host still connected. Disconnect it and retry.": return get(R.string.switch_failed);
+            case "Connection failed. Retry from Paired computers.": return get(R.string.join_failed);
             case "Connecting host": return get(R.string.label_connecting_host);
             case "HID connected": return get(R.string.label_hid_connected);
             case "HID disconnected": return get(R.string.label_hid_disconnected);
@@ -133,6 +137,7 @@ public final class UiText {
             case "No device": return get(R.string.label_no_device);
             case "Left Alt": return get(R.string.label_left_alt);
             case "Right Alt": return get(R.string.label_right_alt);
+            case "Left Option": return get(R.string.label_left) + " Option";
             case "No host paired": return get(R.string.label_no_host_paired);
             case "Unknown host": return get(R.string.label_unknown_host);
             case "Keyboard · Sent": return get(R.string.label_keyboard_sent);
@@ -141,7 +146,13 @@ public final class UiText {
             case "Mouse · Failed": return get(R.string.label_mouse_failed);
             case "HID not connected": return get(R.string.label_hid_not_connected);
             case "Keyboard + mouse online": return get(R.string.label_keyboard_mouse_online);
-            default: return caption;
+            default:
+                if (caption.startsWith("Right ") || caption.contains("+Right ")
+                        || caption.startsWith("Left ") || caption.contains("+Left ")) {
+                    return caption.replace("Right ", get(R.string.label_right) + " ")
+                            .replace("Left ", get(R.string.label_left) + " ");
+                }
+                return caption;
         }
     }
 }

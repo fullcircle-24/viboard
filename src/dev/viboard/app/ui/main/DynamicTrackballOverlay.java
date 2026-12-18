@@ -20,8 +20,7 @@ public final class DynamicTrackballOverlay extends View {
     private final int[] strokes = new int[BANDS];
     private final int[] counts = new int[BANDS];
     private final boolean dark;
-    private final Paint pressPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final int accent;
+    private final TrackballLight light;
     private long pressStart = -1L;
     private long hintUntil;
     private final Paint hintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -49,9 +48,7 @@ public final class DynamicTrackballOverlay extends View {
         dark = finish.dark();
         clickHint = UiText.from(context).get(R.string.ball_first_hint);
         hintPaint.setTextAlign(Paint.Align.CENTER);
-        accent = finish.accent;
-        pressPaint.setStyle(Paint.Style.STROKE);
-        pressPaint.setStrokeCap(Paint.Cap.ROUND);
+        light = new TrackballLight(theme);
         paint.setStrokeCap(Paint.Cap.ROUND);
     }
 
@@ -142,8 +139,13 @@ public final class DynamicTrackballOverlay extends View {
     }
 
     @Override
+    protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+        light.resize(Math.min(width, height) * .5f);
+    }
+
+    @Override
     protected void onDraw(Canvas canvas) {
-        float radius = Math.min(getWidth(), getHeight()) * .5f;
+        float radius = Math.min(getWidth(), getHeight()) * .5f * TrackballFace.SPHERE_RATIO;
         rotation.project(radius, points, counts, marks, strokes);
         canvas.save();
         canvas.translate(getWidth() * .5f, getHeight() * .5f);
@@ -174,10 +176,7 @@ public final class DynamicTrackballOverlay extends View {
             float elapsed = SystemClock.uptimeMillis() - pressStart;
             float fraction = Math.max(0, Math.min(1f, (elapsed - 120f)
                     / (TrackballInterpreter.RIGHT_CLICK_HOLD_MS - 120f)));
-            float r = radius * .95f;
-            pressPaint.setStrokeWidth(radius * .025f);
-            pressPaint.setColor(accent);
-            canvas.drawArc(-r, -r, r, r, -90f, 360f * fraction, false, pressPaint);
+            light.draw(canvas, fraction);
             if (fraction < 1f) postInvalidateOnAnimation();
         }
         if (hintUntil > 0) drawClickHint(canvas, radius);

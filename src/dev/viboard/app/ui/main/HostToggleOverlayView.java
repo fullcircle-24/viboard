@@ -12,6 +12,11 @@ public final class HostToggleOverlayView extends MainDesignView {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final DeckFinish finish;
     private boolean windowsHost;
+    private boolean pressedWindows;
+
+    void pressSide(boolean windows) {
+        pressedWindows = windows;
+    }
 
     public HostToggleOverlayView(Context context, ThemeTokens theme, RectF designRect) {
         super(context, designRect);
@@ -38,6 +43,11 @@ public final class HostToggleOverlayView extends MainDesignView {
         paint.setColor(finish.faceTop);
         canvas.drawRoundRect(left + h * .055f, h * .115f, left + w - h * .055f, h * .885f,
                 r * .83f, r * .83f, paint);
+        if (isPressed()) {
+            float start = pressedWindows ? w : 0;
+            paint.setColor(DeckFinish.alpha(finish.accent, 63));
+            canvas.drawRoundRect(start, h * .08f, start + w, h * .92f, r, r, paint);
+        }
         paint.setTextSize(Math.min(h * .30f, w * .27f));
         float baseline = (h - paint.ascent() - paint.descent()) * .5f;
         paint.setColor(windowsHost ? finish.secondary : finish.accent);

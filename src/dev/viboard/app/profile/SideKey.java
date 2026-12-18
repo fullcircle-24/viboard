@@ -27,7 +27,8 @@ public final class SideKey {
 
         public boolean conflicts(KeyboardDeckProfile deck) {
             // FN + Mic can itself be a language switch (Win + Space).
-            return matches(deck.actionFor(KeyboardDeckDefaults.KEY_MIC, KeyboardDeckSlot.NORMAL));
+            return matches(deck.actionFor(KeyboardDeckDefaults.KEY_MIC, KeyboardDeckSlot.NORMAL))
+                    || matches(deck.actionFor(KeyboardDeckDefaults.KEY_MIC, KeyboardDeckSlot.HOLD));
         }
 
         public static Input forHost(boolean windows, String name) {

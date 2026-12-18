@@ -18,7 +18,7 @@ public class MainShellLayout extends FrameLayout {
     private final boolean fillViewportHeight;
     private final ThemeTokens themeTokens;
     protected final EdgeScrollView edgeScroll;
-    private ControlButtonView pressedControl;
+    private View pressedControl;
     private final Paint guidePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final String guide;
     private boolean showGuide;
@@ -46,19 +46,23 @@ public class MainShellLayout extends FrameLayout {
                 new int[]{finish.bodyTop, finish.bodyBottom}));
     }
 
-    protected ControlButtonView findControlAt(float x, float y) {
+    protected View findControlAt(float x, float y) {
         for (int i = getChildCount() - 1; i >= 0; i--) {
             View child = getChildAt(i);
-            if (child instanceof ControlButtonView
-                    && child.getVisibility() == VISIBLE && child.isEnabled()
-                    && ((ControlButtonView) child).designRect().contains(x, y)) {
-                return (ControlButtonView) child;
+            if (child.getVisibility() != VISIBLE || !child.isEnabled()) continue;
+            if (child instanceof ControlButtonView || child instanceof HostToggleOverlayView) {
+                RectF bounds = ((DesignPositioned) child).designRect();
+                if (!bounds.contains(x, y)) continue;
+                if (child instanceof HostToggleOverlayView) {
+                    ((HostToggleOverlayView) child).pressSide(x >= bounds.centerX());
+                }
+                return child;
             }
         }
         return null;
     }
 
-    protected void setPressedControl(ControlButtonView control) {
+    protected void setPressedControl(View control) {
         if (pressedControl == control) {
             return;
         }
@@ -68,6 +72,7 @@ public class MainShellLayout extends FrameLayout {
         pressedControl = control;
         if (pressedControl != null) {
             pressedControl.setPressed(true);
+            performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
         }
     }
 
@@ -145,7 +150,7 @@ public class MainShellLayout extends FrameLayout {
             } else if (child == draftDiagnosticView) {
                 layoutDesignChild(child, MainReferenceHome.draftEditBounds(themeTokens));
             } else if (child == trackballOverlay) {
-                layoutDesignChild(child, MainReferenceHome.trackballOverlayBounds(themeTokens));
+                layoutDesignChild(child, MainReferenceHome.trackballAssemblyBounds(themeTokens));
             } else if (child instanceof DesignPositioned) {
                 layoutDesignChild(child, ((DesignPositioned) child).designRect());
             } else {

@@ -74,7 +74,7 @@ public final class TrackballTrial extends FrameLayout {
         cy = h * .5f;
         radius = inner * .5f;
         bearing.layout(0, (h-size)/2, size, (h-size)/2 + size);
-        ball.layout((size-inner)/2, (h-inner)/2, (size-inner)/2+inner, (h-inner)/2+inner);
+        ball.layout(0, (h-size)/2, size, (h-size)/2 + size);
         field.set(size + dp * 9, (h-size)/2f + dp * 4, w, (h+size)/2f - dp * 4);
         scaleX = ReferenceHomeSliceMap.SOURCE_WIDTH / (float) getResources().getDisplayMetrics().widthPixels;
         scaleY = ReferenceHomeSliceMap.SOURCE_HEIGHT / (float) getResources().getDisplayMetrics().heightPixels;
@@ -97,12 +97,14 @@ public final class TrackballTrial extends FrameLayout {
                 rolling = true;
                 px = py = .5f;
                 interpreter.down(x, y, time);
+                ball.beginPress(time);
                 invalidate();
                 return true;
             case MotionEvent.ACTION_MOVE:
             case MotionEvent.ACTION_UP:
                 if (!rolling) return true;
                 TrackballInterpreter.Action a = interpreter.move(x, y, time);
+                if (!interpreter.pendingClick()) ball.endPress();
                 if (event.getActionMasked() == MotionEvent.ACTION_UP && interpreter.pendingClick()) {
                     a = interpreter.up(x, y, time);
                 }
@@ -128,6 +130,7 @@ public final class TrackballTrial extends FrameLayout {
 
     private void finish(boolean glide) {
         rolling = false;
+        ball.endPress();
         interpreter.cancel();
         if (glide) ball.release(); else ball.stop();
         if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);

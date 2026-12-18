@@ -62,6 +62,8 @@ final class HostDirectory {
         }
     }
 
+    boolean pairing() { return beforePairing != null; }
+
     void endPairing() {
         beforePairing = null;
     }
@@ -176,12 +178,9 @@ final class HostDirectory {
         if (bondedDevices == null || bondedDevices.isEmpty()) {
             return new PairingHostItem[0];
         }
-        boolean connectionInProgress = state != null
-                && state.kind() == ConnectionState.Kind.CONNECTING;
         boolean canStartConnection = connection != null
                 && connection.profileReady()
-                && connection.appRegistered()
-                && !connectionInProgress;
+                && connection.appRegistered();
         List<PairingHostItem> items = new ArrayList<>();
         for (BluetoothDevice device : bondedDevices) {
             if (!isPairingHostCandidate(device, activeHost)) {

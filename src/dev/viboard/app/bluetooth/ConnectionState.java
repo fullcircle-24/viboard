@@ -11,6 +11,7 @@ public final class ConnectionState {
         REGISTERED,
         CONNECTING,
         CONNECTED,
+        DISCONNECTING,
         DISCONNECTED,
         PERMISSION_REQUIRED,
         PERMISSION_DENIED,
@@ -86,6 +87,20 @@ public final class ConnectionState {
                 "HID connected",
                 targetOrFallback(targetLabel, "Reports can be sent now."),
                 true);
+    }
+
+    public static ConnectionState disconnecting(String label) {
+        return new ConnectionState(Kind.DISCONNECTING, "Disconnecting host", label, false);
+    }
+
+    public static ConnectionState switchFailed() {
+        String message = "Previous host still connected. Disconnect it and retry.";
+        return new ConnectionState(Kind.DISCONNECTED, message, message, false);
+    }
+
+    public static ConnectionState connectFailed() {
+        String message = "Connection failed. Retry from Paired computers.";
+        return new ConnectionState(Kind.DISCONNECTED, message, message, false);
     }
 
     public static ConnectionState disconnected(String targetLabel) {

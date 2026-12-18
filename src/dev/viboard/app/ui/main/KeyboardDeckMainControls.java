@@ -3,6 +3,7 @@ package dev.viboard.app.ui.main;
 import android.content.Context;
 import android.view.View;
 
+import dev.viboard.app.profile.ShortcutLabels;
 import dev.viboard.app.profile.HostProfileDefaults;
 import dev.viboard.app.profile.KeyboardDeckProfile;
 import dev.viboard.app.profile.KeyboardDeckSlot;
@@ -64,9 +65,13 @@ public final class KeyboardDeckMainControls {
 
     private static String displayLabel(
             KeyboardDeckLayout.Entry entry, boolean windowsHost, KeyboardDeckProfile profile) {
+        if (profile.hasHold(entry.key().name())) {
+            if (entry.key() == KeyboardDeckLayout.Key.MIC) return "Hold to talk";
+            return ShortcutLabels.forHost(profile.actionFor(entry.key().name(), KeyboardDeckSlot.HOLD), windowsHost);
+        }
         switch (entry.key()) {
             case SPACE:
-                return profile.actionFor(entry.key().name(), KeyboardDeckSlot.NORMAL).label();
+                return ShortcutLabels.forHost(profile.actionFor(entry.key().name(), KeyboardDeckSlot.NORMAL), windowsHost);
             case UP:
             case LEFT:
             case DOWN:
@@ -88,8 +93,8 @@ public final class KeyboardDeckMainControls {
         if (entry.key() == KeyboardDeckLayout.Key.FN) {
             return "";
         }
-        if (entry.key() == KeyboardDeckLayout.Key.SPACE) {
-            return profile.actionFor(entry.key().name(), KeyboardDeckSlot.FN).label();
+        if (entry.key() == KeyboardDeckLayout.Key.SPACE || profile.hasHold(entry.key().name())) {
+            return ShortcutLabels.forHost(profile.actionFor(entry.key().name(), KeyboardDeckSlot.FN), windowsHost);
         }
         if (entry.key() == KeyboardDeckLayout.Key.CMD) {
             return windowsHost ? "Cmd" : "Win";

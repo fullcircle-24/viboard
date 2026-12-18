@@ -46,7 +46,38 @@ public final class KeyboardSendQueue {
 
     public boolean submit(boolean text, Operation operation, Consumer<Boolean> completion) {
         Sequence seq = current;
-        if (seq == null || !seq.valid || seq.pending >= MAX_PENDING) return false;
+        if (seq == null || !seq.valid || seq.hold != null || seq.pending >= MAX_PENDING) return false;
+        schedule(seq, text, false, operation, completion);
+        return true;
+    }
+
+    /** Reserve the keyboard until key-up. Never queue a hold behind a draft or a shortcut. */
+    public boolean beginHold(int modifier, int usage, Consumer<Boolean> completion) {
+        Sequence seq = current;
+        if (seq == null || !seq.valid || seq.hold != null || seq.pending != 0
+                || completion == null || !HidReports.validShortcut(modifier, usage)) return false;
+        seq.hold = completion;
+        schedule(seq, false, true, keys -> keys.send(modifier, usage), ok -> {
+            if (!ok) completion.accept(false);
+        });
+        return true;
+    }
+
+    public boolean holding() {
+        return current != null && current.hold != null;
+    }
+
+    public void endHold() {
+        if (!holding()) return;
+        Sequence seq = current;
+        Consumer<Boolean> completion = seq.hold;
+        seq.hold = null;
+        // The worker releases any down key before running the next operation.
+        schedule(seq, false, false, keys -> true, completion);
+    }
+
+    private void schedule(Sequence seq, boolean text, boolean keepDown, Operation operation,
+            Consumer<Boolean> completion) {
         seq.pending++;
         if (text) seq.textCount++;
         worker.execute(() -> {
@@ -58,7 +89,7 @@ public final class KeyboardSendQueue {
                 // Invalid commands or a revoked Bluetooth permission abort this batch.
                 ok = false;
             } finally {
-                if (seq.down) seq.release();
+                if (seq.down && (!keepDown || !ok)) seq.release();
             }
             if (!seq.valid) return;
             // Never follow a partial command with a queued Enter.
@@ -72,11 +103,10 @@ public final class KeyboardSendQueue {
                 completion.accept(success);
             });
         });
-        return true;
     }
 
     public void cancel() {
-        if (current != null && (current.pending > 0 || !current.valid)) {
+        if (current != null && (current.hold != null || current.pending > 0 || !current.valid)) {
             connect(current.target);
         }
     }
@@ -106,6 +136,7 @@ public final class KeyboardSendQueue {
         // Worker only. Failed reports can still leave the host with a pressed key.
         private boolean down = true;
         // UI thread only.
+        private Consumer<Boolean> hold;
         private int pending;
         private int textCount;
 

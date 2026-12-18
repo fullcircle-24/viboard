@@ -6,6 +6,7 @@ import dev.viboard.app.profile.CommandPadLayer;
 import dev.viboard.app.profile.CommandPadMatrix;
 import dev.viboard.app.profile.HostProfile;
 import dev.viboard.app.profile.KeyboardDeckAction;
+import dev.viboard.app.profile.KeyboardDeckActionKind;
 import dev.viboard.app.profile.KeyboardDeckBinding;
 import dev.viboard.app.profile.KeyboardDeckSlot;
 import dev.viboard.app.profile.ToolProfile;
@@ -94,6 +95,8 @@ public final class ConfigJsonExporter {
         boolean first = true;
         for (KeyboardDeckBinding binding : bindings) {
             for (KeyboardDeckSlot slot : KeyboardDeckSlot.values()) {
+                if (slot == KeyboardDeckSlot.HOLD
+                        && binding.actionFor(slot).kind() == KeyboardDeckActionKind.DISABLED) continue;
                 if (!first) {
                     out.append(',');
                 }

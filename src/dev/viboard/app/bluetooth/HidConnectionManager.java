@@ -11,6 +11,7 @@ import android.os.Handler;
 import android.os.Looper;
 
 import dev.viboard.app.hid.HidDescriptor;
+import dev.viboard.app.hid.HidReports;
 
 import java.util.concurrent.Executor;
 
@@ -18,9 +19,6 @@ public final class HidConnectionManager {
     private static final int MAX_REGISTER_RETRIES = 4;
     private static final long REGISTER_RETRY_DELAY_MS = 1200L;
     private static final long PROFILE_TIMEOUT_MS = 10000L;
-    private static final long CONNECT_TIMEOUT_MS = 12000L;
-    private static final long DISCONNECT_TIMEOUT_MS = 1500L;
-    private static final long TARGET_HOST_LOCK_MS = 15000L;
 
     public interface ReportProvider {
         byte[] keyboardReport();
@@ -46,14 +44,8 @@ public final class HidConnectionManager {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     private BluetoothHidDevice hidDevice;
-    private BluetoothDevice hostDevice;
-    private BluetoothDevice connectingHostDevice;
-    private BluetoothDevice disconnectingHostDevice;
-    private BluetoothDevice lastHostDevice;
-    private BluetoothDevice targetHostDevice;
-    private long targetHostLockUntilMs;
-    private Runnable connectTimeoutRunnable;
-    private Runnable disconnectTimeoutRunnable;
+    private final HidHostSession<BluetoothDevice> session;
+    private boolean closed;
     private int registerRetryCount;
     private byte protocolMode = BluetoothHidDevice.PROTOCOL_REPORT_MODE;
     private boolean appRegistered;
@@ -71,6 +63,7 @@ public final class HidConnectionManager {
     private final BluetoothProfile.ServiceListener serviceListener = new BluetoothProfile.ServiceListener() {
         @Override
         public void onServiceConnected(int profile, BluetoothProfile proxy) {
+            if (closed) return;
             if (profile != BluetoothProfile.HID_DEVICE) {
                 log("Unexpected profile connected: " + profile);
                 return;
@@ -83,14 +76,9 @@ public final class HidConnectionManager {
 
         @Override
         public void onServiceDisconnected(int profile) {
-            if (profile == BluetoothProfile.HID_DEVICE) {
+            if (!closed && profile == BluetoothProfile.HID_DEVICE) {
                 hidDevice = null;
-                hostDevice = null;
-                connectingHostDevice = null;
-                disconnectingHostDevice = null;
-                clearTargetHostLock();
-                clearConnectTimeout();
-                clearDisconnectTimeout();
+                session.reset();
                 appRegistered = false;
                 log("HID profile proxy disconnected.");
                 updateConnectionState(ConnectionState.disconnected("HID profile proxy disconnected."));
@@ -101,32 +89,18 @@ public final class HidConnectionManager {
     private final BluetoothHidDevice.Callback hidCallback = new BluetoothHidDevice.Callback() {
         @Override
         public void onAppStatusChanged(BluetoothDevice pluggedDevice, boolean registered) {
+            if (closed || hidDevice == null) return;
             appRegistered = registered;
             log("HID app registered = " + registered);
             if (registered) {
                 registerRetryCount = 0;
                 if (pluggedDevice != null) {
-                    if (shouldRejectConnectedHost(pluggedDevice)) {
-                        log("Rejecting unexpected plugged HID host.");
-                        if (hidDevice != null) {
-                            hidDevice.disconnect(pluggedDevice);
-                        }
-                        updateConnectionState(ConnectionState.registered(null));
-                        listener.onAppStatusChanged(true, pluggedDevice);
-                        return;
-                    }
-                    hostDevice = pluggedDevice;
-                    connectingHostDevice = null;
-                    clearConnectTimeout();
-                    lastHostDevice = pluggedDevice;
-                    clearFailure();
-                    updateConnectionState(ConnectionState.connected(stateDeviceLabel(pluggedDevice)));
-                } else {
-                    hostDevice = null;
+                    session.onState(pluggedDevice, BluetoothProfile.STATE_CONNECTED);
+                } else if (!session.busy() && session.active() == null) {
                     updateConnectionState(ConnectionState.registered(null));
                 }
             } else {
-                hostDevice = null;
+                session.reset();
                 updateConnectionState(ConnectionState.disconnected("HID app registration cleared."));
             }
             listener.onAppStatusChanged(registered, pluggedDevice);
@@ -134,67 +108,23 @@ public final class HidConnectionManager {
 
         @Override
         public void onConnectionStateChanged(BluetoothDevice device, int state) {
+            if (closed || !appRegistered || hidDevice == null) return;
             log("Host state: " + stateLabel(state));
-            if (state == BluetoothProfile.STATE_CONNECTED) {
-                if (shouldRejectConnectedHost(device)) {
-                    log("Rejecting unexpected host-initiated connection.");
-                    if (hidDevice != null) {
-                        hidDevice.disconnect(device);
-                    }
-                    return;
-                }
-                hostDevice = device;
-                connectingHostDevice = null;
-                if (sameDevice(device, disconnectingHostDevice)) {
-                    disconnectingHostDevice = null;
-                    clearDisconnectTimeout();
-                }
-                clearConnectTimeout();
-                lastHostDevice = device;
-                clearFailure();
-            } else if (state == BluetoothProfile.STATE_DISCONNECTED) {
-                boolean wasHost = sameDevice(device, hostDevice);
-                boolean wasConnecting = sameDevice(device, connectingHostDevice);
-                boolean wasDisconnecting = sameDevice(device, disconnectingHostDevice);
-                if (wasHost) {
-                    hostDevice = null;
-                }
-                if (wasConnecting) {
-                    connectingHostDevice = null;
-                    clearConnectTimeout();
-                }
-                if (wasDisconnecting) {
-                    disconnectingHostDevice = null;
-                    clearDisconnectTimeout();
-                }
-                if (sameDevice(device, targetHostDevice)) {
-                    clearTargetHostLock();
-                }
-                if (!wasHost && !wasConnecting && !wasDisconnecting) {
-                    log("Ignoring stale disconnect for inactive host.");
-                    return;
-                }
-            } else if (state == BluetoothProfile.STATE_DISCONNECTING
-                    && !sameDevice(device, hostDevice)
-                    && !sameDevice(device, disconnectingHostDevice)) {
-                log("Ignoring stale disconnecting state for inactive host.");
-                return;
-            }
-            updateConnectionState(stateFromProfileEvent(device, state));
+            session.onState(device, state);
         }
 
         @Override
         public void onGetReport(BluetoothDevice device, byte type, byte id, int bufferSize) {
-            if (hidDevice == null) {
-                return;
-            }
-            log("GET_REPORT");
-            if (id == HidDescriptor.REPORT_ID_KEYBOARD) {
-                hidDevice.replyReport(device, type, id, reportProvider.keyboardReport());
+            if (hidDevice == null || device == null || closed) return;
+            boolean active = device.equals(session.active());
+            // A host can request reports during negotiation. Only the live host may see held keys.
+            if (id == HidDescriptor.REPORT_ID_KEYBOARD
+                    || (id == 0 && type == BluetoothHidDevice.REPORT_TYPE_INPUT)) {
+                hidDevice.replyReport(device, type, id, active
+                        ? reportProvider.keyboardReport() : new byte[HidReports.KEYBOARD_REPORT_SIZE]);
             } else if (id == HidDescriptor.REPORT_ID_MOUSE) {
-                hidDevice.replyReport(device, type, id, reportProvider.mouseReport());
-            } else if (id == 0 && type == BluetoothHidDevice.REPORT_TYPE_INPUT) {
-                hidDevice.replyReport(device, type, id, reportProvider.keyboardReport());
+                hidDevice.replyReport(device, type, id, active
+                        ? reportProvider.mouseReport() : new byte[HidReports.MOUSE_REPORT_SIZE]);
             } else {
                 hidDevice.reportError(device, BluetoothHidDevice.ERROR_RSP_INVALID_RPT_ID);
             }
@@ -235,16 +165,7 @@ public final class HidConnectionManager {
 
         @Override
         public void onVirtualCableUnplug(BluetoothDevice device) {
-            log("Virtual cable unplugged.");
-            if (sameDevice(device, hostDevice)) {
-                hostDevice = null;
-            }
-            if (sameDevice(device, connectingHostDevice)) {
-                connectingHostDevice = null;
-                clearConnectTimeout();
-            }
-            updateConnectionState(ConnectionState.disconnected(
-                    "Virtual cable unplugged by " + stateDeviceLabel(device) + "."));
+            onConnectionStateChanged(device, BluetoothProfile.STATE_DISCONNECTED);
         }
     };
 
@@ -259,9 +180,28 @@ public final class HidConnectionManager {
         this.callbackExecutor = callbackExecutor;
         this.reportProvider = reportProvider;
         this.listener = listener;
+        session = new HidHostSession<>(new HidHostSession.Transport<BluetoothDevice>() {
+            @Override public boolean connect(BluetoothDevice host) {
+                return hidDevice != null && hidDevice.connect(host);
+            }
+            @Override public boolean disconnect(BluetoothDevice host) {
+                return hidDevice != null && hidDevice.disconnect(host);
+            }
+            @Override public int state(BluetoothDevice host) {
+                return hidDevice == null ? -1 : hidDevice.getConnectionState(host);
+            }
+        }, this::stateDeviceLabel, state -> {
+            if (state.kind() == ConnectionState.Kind.DISCONNECTED && state.title().equals(state.detail())) {
+                lastFailure = state.detail();
+            } else if (state.canSendReports()) {
+                lastFailure = "None";
+            }
+            updateConnectionState(state);
+        }, mainHandler::postDelayed, android.os.SystemClock::elapsedRealtime);
     }
 
     public void requestProfileProxy() {
+        if (closed || connectionState.kind() == ConnectionState.Kind.REQUESTING_PROFILE) return;
         if (bluetoothAdapter == null) {
             log("No Bluetooth adapter.");
             updateFailureState(ConnectionState.adapterUnavailable());
@@ -275,6 +215,8 @@ public final class HidConnectionManager {
         if (hidDevice != null) {
             log("HID profile proxy already acquired.");
             if (!appRegistered) {
+                registerRetryCount = 0;
+                updateConnectionState(ConnectionState.profileReady());
                 registerHidApp();
                 return;
             }
@@ -309,79 +251,32 @@ public final class HidConnectionManager {
             updateFailureState("Host device is null.");
             return;
         }
-        lastHostDevice = device;
-        if (hidDevice == null) {
-            log("Cannot connect: register HID first.");
+        if (closed) return;
+        if (hidDevice == null || !appRegistered) {
             updateFailureState("Register HID before connecting a host.");
             return;
         }
-        if (!appRegistered) {
-            log("Cannot connect: HID app is not registered yet.");
-            updateFailureState("HID app is not registered yet.");
+        if (device.equals(session.active())) {
+            updateConnectionState(currentOperationalState());
             return;
         }
-        if (connectionState.kind() == ConnectionState.Kind.CONNECTING) {
-            if (sameDevice(device, connectingHostDevice)) {
-                log("Already connecting this host.");
-            } else {
-                log("Already connecting another host.");
-            }
-            return;
-        }
-        if (sameDevice(device, hostDevice)) {
-            log("Host already connected.");
-            clearFailure();
-            updateConnectionState(ConnectionState.connected(stateDeviceLabel(hostDevice)));
-            return;
-        }
-        clearFailure();
-        lockTargetHost(device);
-        connectingHostDevice = device;
-        updateConnectionState(ConnectionState.connecting(stateDeviceLabel(device)));
-        boolean ok = hidDevice.connect(device);
-        log("Connect request accepted = " + ok);
-        if (!ok) {
-            connectingHostDevice = null;
-            clearConnectTimeout();
-            updateFailureState("Connect request was rejected for " + deviceLabel(device) + ".");
-        } else {
-            scheduleConnectTimeout(device);
-        }
+        session.select(device);
     }
 
     public void disconnectHost() {
-        if (hidDevice == null || hostDevice == null) {
-            log("Cannot disconnect: no connected HID host.");
-            updateFailureState("No connected HID host to disconnect.");
-            return;
-        }
-        BluetoothDevice device = hostDevice;
-        lastHostDevice = device;
-        disconnectingHostDevice = device;
-        clearTargetHostLock();
-        updateConnectionState(ConnectionState.disconnected("Disconnecting " + deviceLabel(device) + "."));
-        boolean ok = hidDevice.disconnect(device);
-        log("Disconnect request accepted = " + ok);
-        if (!ok) {
-            disconnectingHostDevice = null;
-            clearDisconnectTimeout();
-            updateFailureState("Disconnect request was rejected for " + deviceLabel(device) + ".");
-        } else {
-            scheduleDisconnectTimeout(device);
-        }
+        session.disconnect();
+    }
+
+    public boolean busy() {
+        return session.busy();
     }
 
     public void reconnectLastHost() {
-        if (lastHostDevice == null) {
-            log("Cannot reconnect: no previous host.");
-            updateFailureState("No previous HID host to reconnect.");
-            return;
-        }
-        connectHost(lastHostDevice);
+        if (session.last() != null && !busy()) connectHost(session.last());
     }
 
     public boolean canSend(boolean logFailure) {
-        if (!connectionState.canSendReports() || hidDevice == null || hostDevice == null) {
+        if (!connectionState.canSendReports() || hidDevice == null || session.active() == null) {
             if (logFailure) {
                 log("No connected HID host yet.");
             }
@@ -398,8 +293,8 @@ public final class HidConnectionManager {
         return new ConnectionDiagnostics(
                 hidDevice != null,
                 appRegistered,
-                stateDeviceLabel(hostDevice),
-                stateDeviceLabel(lastHostDevice),
+                stateDeviceLabel(session.active()),
+                busy() ? null : stateDeviceLabel(session.last()),
                 lastFailure);
     }
 
@@ -408,15 +303,17 @@ public final class HidConnectionManager {
     }
 
     public BluetoothDevice hostDevice() {
-        return hostDevice;
+        return session.active();
     }
 
     public BluetoothDevice lastHostDevice() {
-        return lastHostDevice;
+        return session.last();
     }
 
     public void close() {
-        mainHandler.removeCallbacks(profileTimeout);
+        closed = true;
+        session.reset();
+        mainHandler.removeCallbacksAndMessages(null);
         if (bluetoothAdapter == null || hidDevice == null) {
             return;
         }
@@ -426,75 +323,6 @@ public final class HidConnectionManager {
         } catch (Throwable ignored) {
             // Best effort cleanup for a spike app.
         }
-        clearConnectTimeout();
-        clearDisconnectTimeout();
-        clearTargetHostLock();
-    }
-
-    private void scheduleConnectTimeout(BluetoothDevice device) {
-        clearConnectTimeout();
-        connectTimeoutRunnable = () -> {
-            if (!sameDevice(device, connectingHostDevice)
-                    || connectionState.kind() != ConnectionState.Kind.CONNECTING) {
-                return;
-            }
-            String label = deviceLabel(device);
-            log("Connect timed out.");
-            if (hidDevice != null) {
-                hidDevice.disconnect(device);
-            }
-            connectingHostDevice = null;
-            lastFailure = "Connect timed out for " + label + ".";
-            updateConnectionState(ConnectionState.disconnected(label));
-        };
-        mainHandler.postDelayed(connectTimeoutRunnable, CONNECT_TIMEOUT_MS);
-    }
-
-    private void clearConnectTimeout() {
-        if (connectTimeoutRunnable != null) {
-            mainHandler.removeCallbacks(connectTimeoutRunnable);
-            connectTimeoutRunnable = null;
-        }
-    }
-
-    private void scheduleDisconnectTimeout(BluetoothDevice device) {
-        clearDisconnectTimeout();
-        disconnectTimeoutRunnable = () -> {
-            if (!sameDevice(device, disconnectingHostDevice)) {
-                return;
-            }
-            String label = deviceLabel(device);
-            log("Disconnect callback timed out.");
-            if (sameDevice(device, hostDevice)) {
-                hostDevice = null;
-            }
-            disconnectingHostDevice = null;
-            updateConnectionState(ConnectionState.disconnected(label));
-        };
-        mainHandler.postDelayed(disconnectTimeoutRunnable, DISCONNECT_TIMEOUT_MS);
-    }
-
-    private void clearDisconnectTimeout() {
-        if (disconnectTimeoutRunnable != null) {
-            mainHandler.removeCallbacks(disconnectTimeoutRunnable);
-            disconnectTimeoutRunnable = null;
-        }
-    }
-
-    private void lockTargetHost(BluetoothDevice device) {
-        targetHostDevice = device;
-        targetHostLockUntilMs = System.currentTimeMillis() + TARGET_HOST_LOCK_MS;
-    }
-
-    private void clearTargetHostLock() {
-        targetHostDevice = null;
-        targetHostLockUntilMs = 0L;
-    }
-
-    private boolean shouldRejectConnectedHost(BluetoothDevice device) {
-        return targetHostDevice != null
-                && targetHostLockUntilMs > System.currentTimeMillis()
-                && !sameDevice(device, targetHostDevice);
     }
 
     private void registerHidApp() {
@@ -567,21 +395,14 @@ public final class HidConnectionManager {
 
     private void updateFailureState(ConnectionState state) {
         lastFailure = state.detail();
-        hostDevice = null;
-        connectingHostDevice = null;
-        disconnectingHostDevice = null;
-        clearConnectTimeout();
-        clearDisconnectTimeout();
+        session.reset();
         updateConnectionState(state);
     }
 
-    private void clearFailure() {
-        lastFailure = "None";
-    }
-
     private ConnectionState currentOperationalState() {
-        if (hostDevice != null) {
-            return ConnectionState.connected(stateDeviceLabel(hostDevice));
+        if (session.busy()) return connectionState;
+        if (session.active() != null) {
+            return ConnectionState.connected(stateDeviceLabel(session.active()));
         }
         if (appRegistered) {
             return ConnectionState.registered(null);
@@ -590,22 +411,6 @@ public final class HidConnectionManager {
             return ConnectionState.profileReady();
         }
         return ConnectionState.idle();
-    }
-
-    private ConnectionState stateFromProfileEvent(BluetoothDevice device, int state) {
-        String label = stateDeviceLabel(device);
-        switch (state) {
-            case BluetoothProfile.STATE_CONNECTED:
-                return ConnectionState.connected(label);
-            case BluetoothProfile.STATE_CONNECTING:
-                return ConnectionState.connecting(label);
-            case BluetoothProfile.STATE_DISCONNECTED:
-                return ConnectionState.disconnected(label);
-            case BluetoothProfile.STATE_DISCONNECTING:
-                return ConnectionState.disconnected("Disconnecting " + deviceLabel(device) + ".");
-            default:
-                return ConnectionState.error("Unknown HID host state: " + state + ".");
-        }
     }
 
     private String deviceLabel(BluetoothDevice device) {
@@ -629,10 +434,6 @@ public final class HidConnectionManager {
             return null;
         }
         return deviceLabel(device);
-    }
-
-    private boolean sameDevice(BluetoothDevice a, BluetoothDevice b) {
-        return a != null && b != null && a.getAddress().equals(b.getAddress());
     }
 
     private String stateLabel(int state) {

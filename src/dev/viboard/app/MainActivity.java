@@ -10,6 +10,7 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.util.Log;
@@ -46,6 +47,8 @@ import dev.viboard.app.input.TrackballModeState;
 import dev.viboard.app.profile.CommandPadProfileSet;
 import dev.viboard.app.profile.HostProfileDefaults;
 import dev.viboard.app.profile.KeyboardDeckAction;
+import dev.viboard.app.profile.KeyboardDeckActionKind;
+import dev.viboard.app.profile.KeyboardDeckProfile;
 import dev.viboard.app.profile.KeyboardDeckDefaults;
 import dev.viboard.app.profile.KeyboardDeckSlot;
 import dev.viboard.app.profile.KeyboardDeckStore;
@@ -123,6 +126,10 @@ public class MainActivity extends Activity implements UiText.Provider {
     private SettingsShellView settingsShellView;
     private FirstUseGuide firstUse;
     private boolean resumed;
+    // Settings replaces the home view. Never depend on that view being attached to retry HID.
+    private final Handler hidInitHandler = new Handler(Looper.getMainLooper());
+    private final Runnable hidInitTask = this::initHidProfile;
+    private final HidRegistrationRecovery registration = new HidRegistrationRecovery();
     private ConnectionStatusView connectionStatusView;
     private HostToggleOverlayView hostToggleOverlayView;
     private ControlButtonView toolControlView;
@@ -134,7 +141,6 @@ public class MainActivity extends Activity implements UiText.Provider {
     private ControlButtonView fnControlView;
     private boolean autoConnectAttempted;
     private boolean pairNewHostFlowPending;
-    private String pendingSwitchHostAddress;
     private long lastHostPairingFlowAtMs;
     private long hostPairingAutoConnectHoldUntilMs;
     private final MainShellTouchLayout.Delegate mainShellDelegate = new MainShellTouchLayout.Delegate() {
@@ -198,7 +204,6 @@ public class MainActivity extends Activity implements UiText.Provider {
                 Toast.makeText(MainActivity.this, words.get(R.string.send_unavailable), Toast.LENGTH_SHORT).show();
                 return;
             }
-            performMainHaptic(HapticFeedbackConstants.KEYBOARD_TAP);
             if (sideKey.middle) {
                 pointer.click(HidMouseSender.BUTTON_MIDDLE);
                 return;
@@ -225,6 +230,26 @@ public class MainActivity extends Activity implements UiText.Provider {
         @Override
         public void onCommandPad(int index) {
             handleCommandPad(index);
+        }
+
+        @Override
+        public boolean beginKeyHold(KeyboardDeckLayout.Entry entry) {
+            if (fnState.isActive()) return false;
+            KeyboardDeckAction action = keyboardDeckController.profile().actionFor(
+                    entry.key().name(), KeyboardDeckSlot.HOLD);
+            if (action.kind() != KeyboardDeckActionKind.KEYBOARD_SHORTCUT) return false;
+            if (canSendReportsNow && !keyboardSender.queue().beginHold(
+                    action.modifier(), action.usage(), MainActivity.this::onKeyReleased)) {
+                Toast.makeText(MainActivity.this, words.get(R.string.send_unavailable),
+                        Toast.LENGTH_SHORT).show();
+            }
+            // Consume even a rejected hold so lifting the finger cannot send an unrelated tap.
+            return true;
+        }
+
+        @Override
+        public void endKeyHold() {
+            keyboardSender.queue().endHold();
         }
 
         @Override
@@ -289,12 +314,7 @@ public class MainActivity extends Activity implements UiText.Provider {
                     }
                     @Override
                     public void onAppStatusChanged(boolean registered, BluetoothDevice pluggedDevice) {
-                        if (!registered && isHostPairingAutoConnectHoldActive()) {
-                            log("HID app registration cleared during host pairing window; re-registering.");
-                            refreshSettingsDeviceState();
-                            scheduleHidProfileInit();
-                            return;
-                        }
+                        if (registered) registration.onRegistered();
                         if (registered && isHostPairingAutoConnectHoldActive()) {
                             log("HID app status changed during host pairing window; auto connect remains paused.");
                             refreshSettingsDeviceState();
@@ -311,7 +331,7 @@ public class MainActivity extends Activity implements UiText.Provider {
                     @Override
                     public void onStateChanged(ConnectionState state) {
                         renderConnectionState(state);
-                        continuePendingHostSwitch(state);
+                        if (state.kind() == ConnectionState.Kind.DISCONNECTED) restoreHidIfNeeded();
                     }
                     @Override
                     public void onDiagnosticsChanged(ConnectionDiagnostics diagnostics) {
@@ -334,6 +354,7 @@ public class MainActivity extends Activity implements UiText.Provider {
     @Override
     protected void onPause() {
         resumed = false;
+        hidInitHandler.removeCallbacks(hidInitTask);
         firstUse.pause();
         draft.dismissConfirmation();
         releasePointerBeforeDisconnect();
@@ -345,13 +366,14 @@ public class MainActivity extends Activity implements UiText.Provider {
     protected void onResume() {
         super.onResume();
         resumed = true;
+        registration.onResume();
+        restoreHidIfNeeded();
         updateFirstUse();
         enterImmersivePortrait();
         if (isHostPairingAutoConnectHoldActive()) {
             autoConnectAttempted = true;
             refreshBondedDevices();
             refreshSettingsDeviceState();
-            ensureHidRegisteredForHostPairing("resume");
             log("Returned during host pairing window; auto connect remains paused.");
         } else if (pairNewHostFlowPending) {
             pairNewHostFlowPending = false;
@@ -376,6 +398,7 @@ public class MainActivity extends Activity implements UiText.Provider {
 
     @Override
     protected void onDestroy() {
+        hidInitHandler.removeCallbacks(hidInitTask);
         super.onDestroy();
         releasePointerBeforeDisconnect();
         keyboardSender.close(hidConnectionManager::close);
@@ -425,9 +448,8 @@ public class MainActivity extends Activity implements UiText.Provider {
     }
 
     private void showQuickStart(boolean automatic) {
-        KeyboardDeckAction tap = new KeyboardDeckStore(this, activeHostProfileId).load().actionFor(
-                KeyboardDeckDefaults.KEY_MIC, KeyboardDeckSlot.NORMAL);
-        firstUse.show(themeTokens, activeHostProfileId, tap, automatic, () -> {
+        KeyboardDeckProfile deck = new KeyboardDeckStore(this, activeHostProfileId).load();
+        firstUse.show(themeTokens, activeHostProfileId, deck, automatic, () -> {
             if (settingsShellView == null) openSettingsShell();
             settingsShellView.openDictationShortcut();
         });
@@ -685,7 +707,6 @@ public class MainActivity extends Activity implements UiText.Provider {
         saveActiveHostProfileId();
         applyActiveHostKeyboardProfile();
         rebuildMainSurfacePreservingDraft();
-        performMainHaptic(HapticFeedbackConstants.CLOCK_TICK);
         log("Host key preset switched to " + activeHostButtonLabel() + ".");
     }
 
@@ -769,11 +790,18 @@ public class MainActivity extends Activity implements UiText.Provider {
     }
 
     private void initHidProfile() {
+        if (!resumed || isFinishing() || isDestroyed()) return;
         if (!hasBluetoothConnectPermission()) {
             log("Missing BLUETOOTH_CONNECT permission.");
             hidConnectionManager.reportPermissionRequired("Bluetooth Connect permission is required to register HID.");
             requestBluetoothPermissionsIfNeeded();
             return;
+        }
+        ConnectionDiagnostics diagnostics = hidConnectionManager.diagnostics();
+        ConnectionState.Kind kind = hidConnectionManager.connectionState().kind();
+        if (!registration.begin(kind, diagnostics.appRegistered())) return;
+        if (kind == ConnectionState.Kind.DISCONNECTED && !isHostPairingAutoConnectHoldActive()) {
+            autoConnectAttempted = false;
         }
         HidForegroundService.start(this, ConnectionState.requestingProfile());
         hidConnectionManager.requestProfileProxy();
@@ -808,7 +836,7 @@ public class MainActivity extends Activity implements UiText.Provider {
     }
 
     private void autoConnectPreferredHost(List<BluetoothDevice> devices) {
-        if (autoConnectAttempted || hidConnectionManager == null) {
+        if (autoConnectAttempted || hidConnectionManager == null || hidConnectionManager.busy()) {
             return;
         }
         if (isHostPairingAutoConnectHoldActive()) {
@@ -821,7 +849,9 @@ public class MainActivity extends Activity implements UiText.Provider {
             return;
         }
         if (pairNewHostFlowPending) return;
-        BluetoothDevice preferredHost = hosts.preferredHost(devices, activeHostProfileId);
+        BluetoothDevice last = hidConnectionManager.lastHostDevice();
+        BluetoothDevice preferredHost = last != null && devices.contains(last) && !hosts.pairing()
+                ? last : hosts.preferredHost(devices, activeHostProfileId);
         if (preferredHost == null) {
             return;
         }
@@ -842,34 +872,22 @@ public class MainActivity extends Activity implements UiText.Provider {
             log("Selected host is not paired.");
             return;
         }
-        ConnectionState state = hidConnectionManager == null ? null : hidConnectionManager.connectionState();
-        if (state != null && state.kind() == ConnectionState.Kind.CONNECTING) {
-            Toast.makeText(this, words.label("HID connection is still starting"), Toast.LENGTH_SHORT).show();
-            log("Connection already in progress.");
-            refreshSettingsDeviceState();
-            return;
-        }
         if (hosts.requiresHostInitiatedHid(device)) {
             startHostInitiatedHidFlow();
             refreshSettingsDeviceState();
             return;
         }
-        BluetoothDevice activeHost = hidConnectionManager == null ? null : hidConnectionManager.hostDevice();
-        if (activeHost != null && !hosts.sameAddress(activeHost, address)) {
-            pendingSwitchHostAddress = address;
-            hosts.endPairing();
-            autoConnectAttempted = true;
-            Toast.makeText(this, words.label("Switching HID host"), Toast.LENGTH_SHORT).show();
-            log("Switching HID host.");
-            disconnectHost();
-            refreshSettingsDeviceState();
-            return;
-        }
         hosts.endPairing();
         autoConnectAttempted = true;
-        log("Connecting selected HID host.");
         hostPairingAutoConnectHoldUntilMs = 0L;
-        hidConnectionManager.connectHost(device);
+        BluetoothDevice active = hidConnectionManager.hostDevice();
+        if (active != null && !active.equals(device)) {
+            Toast.makeText(this, words.label("Switching HID host"), Toast.LENGTH_SHORT).show();
+            releasePointerBeforeDisconnect();
+            keyboardSender.disconnect(() -> hidConnectionManager.connectHost(device));
+        } else {
+            hidConnectionManager.connectHost(device);
+        }
     }
 
     private void startHostInitiatedHidFlow() {
@@ -888,37 +906,12 @@ public class MainActivity extends Activity implements UiText.Provider {
         hostPairingAutoConnectHoldUntilMs = now + HOST_PAIRING_AUTO_CONNECT_HOLD_MS;
         hosts.endPairing();
         autoConnectAttempted = true;
-        pendingSwitchHostAddress = null;
         BluetoothDevice activeHost = hidConnectionManager == null ? null : hidConnectionManager.hostDevice();
         if (activeHost != null) {
             log("Disconnecting active HID host before pairing.");
             disconnectHost();
         }
         requestPhoneDiscoverable();
-    }
-
-    private void continuePendingHostSwitch(ConnectionState state) {
-        if (pendingSwitchHostAddress == null
-                || state == null
-                || state.kind() != ConnectionState.Kind.DISCONNECTED) {
-            return;
-        }
-        String detail = state.detail() == null ? "" : state.detail();
-        if (detail.startsWith("Disconnecting ")) {
-            return;
-        }
-        String address = pendingSwitchHostAddress;
-        pendingSwitchHostAddress = null;
-        BluetoothDevice device = hosts.bondedHostWithAddress(address);
-        if (device == null) {
-            log("Pending HID host switch target disappeared.");
-            refreshSettingsDeviceState();
-            return;
-        }
-        autoConnectAttempted = true;
-        hosts.endPairing();
-        log("Continuing HID host switch.");
-        hidConnectionManager.connectHost(device);
     }
 
     private void disconnectBondedHost(String address) {
@@ -956,16 +949,12 @@ public class MainActivity extends Activity implements UiText.Provider {
         return hostPairingAutoConnectHoldUntilMs > System.currentTimeMillis();
     }
 
-    private void ensureHidRegisteredForHostPairing(String reason) {
-        if (hidConnectionManager == null || !hasBluetoothConnectPermission()) {
-            return;
+    private void restoreHidIfNeeded() {
+        if (!resumed || hidConnectionManager == null || !hasBluetoothConnectPermission()) return;
+        ConnectionState.Kind kind = hidConnectionManager.connectionState().kind();
+        if (registration.needsRestore(kind, hidConnectionManager.diagnostics().appRegistered())) {
+            scheduleHidProfileInit();
         }
-        ConnectionDiagnostics diagnostics = hidConnectionManager.diagnostics();
-        if (diagnostics == null || diagnostics.appRegistered()) {
-            return;
-        }
-        log("Re-registering HID app during host pairing window (" + reason + ").");
-        scheduleHidProfileInit();
     }
 
     private void requestPhoneDiscoverable() {
@@ -1021,6 +1010,11 @@ public class MainActivity extends Activity implements UiText.Provider {
         }
     }
 
+    private void onKeyReleased(boolean ok) {
+        recordKeyboardReport("hold", ok);
+        if (!ok) Toast.makeText(this, words.get(R.string.send_failed), Toast.LENGTH_SHORT).show();
+    }
+
     private void cancelKeyboardInput() {
         keyboardSender.queue().cancel();
         draft.render();
@@ -1057,7 +1051,6 @@ public class MainActivity extends Activity implements UiText.Provider {
 
     private void sendConfirmedDraft(DraftSendState state) {
         if (state.plan().method() == TextSendMethod.TYPE) {
-            performMainHaptic(HapticFeedbackConstants.CLOCK_TICK);
             enqueueKeyboard(true, sequence -> textTyper.type(state.text(), sequence),
                     draft.clearAfterSend());
             return;
@@ -1129,9 +1122,8 @@ public class MainActivity extends Activity implements UiText.Provider {
 
     private boolean handleHoldAction(HoldState.Action action) {
         boolean ok = pointer.hold(action);
-        if (ok && action.kind() != HoldState.Action.Kind.NONE) {
-            performMainHaptic(action.kind() == HoldState.Action.Kind.LOCK_LEFT
-                    ? HapticFeedbackConstants.LONG_PRESS : HapticFeedbackConstants.CLOCK_TICK);
+        if (ok && action.kind() == HoldState.Action.Kind.LOCK_LEFT) {
+            performMainHaptic(HapticFeedbackConstants.LONG_PRESS);
         }
         renderHoldState();
         return ok;
@@ -1249,6 +1241,7 @@ public class MainActivity extends Activity implements UiText.Provider {
             case PROFILE_READY:
             case REGISTERED:
             case CONNECTING:
+            case DISCONNECTING:
             case CONNECTED:
                 return true;
             default:
@@ -1293,18 +1286,14 @@ public class MainActivity extends Activity implements UiText.Provider {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+        if (!hasFocus && keyboardSender != null && keyboardSender.queue().holding()) {
+            if (designShell != null) designShell.cancelHostTouches();
+            keyboardSender.queue().endHold();
+        }
         if (hasFocus) {
             enterImmersivePortrait();
             updateFirstUse();
-            ConnectionDiagnostics diagnostics = hidConnectionManager == null
-                    ? null
-                    : hidConnectionManager.diagnostics();
-            if (diagnostics != null
-                    && diagnostics.profileReady()
-                    && !diagnostics.appRegistered()
-                    && hasBluetoothConnectPermission()) {
-                scheduleHidProfileInit();
-            }
+            restoreHidIfNeeded();
         }
     }
 
@@ -1347,11 +1336,8 @@ public class MainActivity extends Activity implements UiText.Provider {
     }
 
     private void scheduleHidProfileInit() {
-        if (designShell == null) {
-            initHidProfile();
-            return;
-        }
-        designShell.postDelayed(this::initHidProfile, 300);
+        hidInitHandler.removeCallbacks(hidInitTask);
+        hidInitHandler.postDelayed(hidInitTask, 300);
     }
 
     private boolean hasBluetoothConnectPermission() {
