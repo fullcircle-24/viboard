@@ -1,6 +1,7 @@
 package dev.viboard.app.ui.settings;
 
 public enum SettingsDeviceAction {
+    QUICK_START,
     OPEN_PAIRING_HOSTS,
     RECONNECT,
     DISCONNECT,

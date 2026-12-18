@@ -6,6 +6,8 @@ import android.graphics.Paint;
 import android.os.SystemClock;
 import android.view.View;
 
+import dev.viboard.app.R;
+import dev.viboard.app.i18n.UiText;
 import dev.viboard.app.input.TrackballInterpreter;
 import dev.viboard.app.theme.ThemeTokens;
 
@@ -21,6 +23,9 @@ public final class DynamicTrackballOverlay extends View {
     private final Paint pressPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final int accent;
     private long pressStart = -1L;
+    private long hintUntil;
+    private final Paint hintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final String clickHint;
     private int vibration;
     private final Runnable showProgress = this::invalidate;
     private final Runnable held = () -> {
@@ -42,6 +47,8 @@ public final class DynamicTrackballOverlay extends View {
         super(context);
         DeckFinish finish = DeckFinish.forTheme(theme);
         dark = finish.dark();
+        clickHint = UiText.from(context).get(R.string.ball_first_hint);
+        hintPaint.setTextAlign(Paint.Align.CENTER);
         accent = finish.accent;
         pressPaint.setStyle(Paint.Style.STROKE);
         pressPaint.setStrokeCap(Paint.Cap.ROUND);
@@ -58,9 +65,38 @@ public final class DynamicTrackballOverlay extends View {
         rotation.setGlide(tuning.glideMillis());
     }
 
+    public void showClickHint() {
+        hintUntil = SystemClock.uptimeMillis() + 5000;
+        postInvalidateDelayed(4740);
+        invalidate();
+    }
+
+    private void drawClickHint(Canvas canvas, float radius) {
+        long remaining = hintUntil - SystemClock.uptimeMillis();
+        if (remaining <= 0 || radius <= 0) {
+            hintUntil = 0;
+            return;
+        }
+        float opacity = Math.min(1f, remaining / 260f);
+        hintPaint.setTextSize(radius * .166f);
+        float width = hintPaint.measureText(clickHint);
+        if (width > radius * 1.94f) hintPaint.setTextSize(hintPaint.getTextSize() * radius * 1.94f / width);
+        float half = hintPaint.measureText(clickHint) * .5f + radius * .15f;
+        float h = radius * .212f;
+        hintPaint.setColor(DeckFinish.alpha(0xff10171d, (int) (228 * opacity)));
+        canvas.drawRoundRect(-half, -h, half, h, h, h, hintPaint);
+        hintPaint.setColor(DeckFinish.alpha(0xffffffff, (int) (255 * opacity)));
+        canvas.drawText(clickHint, 0, -(hintPaint.ascent() + hintPaint.descent()) * .5f, hintPaint);
+        if (remaining <= 260) postInvalidateOnAnimation();
+    }
+
     // The timer only gives feedback. HID is decided by the gesture on release.
     void beginPress(long eventTime) {
         endPress();
+        if (hintUntil > eventTime) {
+            hintUntil = eventTime + 200;
+            invalidate();
+        }
         pressStart = eventTime;
         postDelayed(showProgress, 120);
         postDelayed(held, Math.max(0, eventTime + TrackballInterpreter.RIGHT_CLICK_HOLD_MS
@@ -100,6 +136,7 @@ public final class DynamicTrackballOverlay extends View {
 
     @Override
     protected void onDetachedFromWindow() {
+        hintUntil = 0;
         stop();
         super.onDetachedFromWindow();
     }
@@ -143,6 +180,7 @@ public final class DynamicTrackballOverlay extends View {
             canvas.drawArc(-r, -r, r, r, -90f, 360f * fraction, false, pressPaint);
             if (fraction < 1f) postInvalidateOnAnimation();
         }
+        if (hintUntil > 0) drawClickHint(canvas, radius);
         canvas.restore();
     }
 }

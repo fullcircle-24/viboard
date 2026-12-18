@@ -72,6 +72,7 @@ public final class UiText {
             case "Plain": return get(R.string.label_plain);
             case "Delete": return get(R.string.label_delete);
             case "Space": return get(R.string.label_space);
+            case "Dictate": return get(R.string.dictate);
             case "Mic": return get(R.string.label_mic);
             case "MIC": return get(R.string.label_mic_alt);
             case "Enter": return get(R.string.label_enter);

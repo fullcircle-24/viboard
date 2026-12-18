@@ -11,7 +11,6 @@ public final class ReleaseFeatureFlags {
     public static final boolean SHOW_LANGUAGE_SETTINGS = true;
     public static final boolean SHOW_THEME_CUSTOMIZE_SETTINGS = false;
     public static final boolean SHOW_LAYOUT_SETTINGS = false;
-    public static final boolean SHOW_BETA_GUIDE = false;
 
     private ReleaseFeatureFlags() {
     }

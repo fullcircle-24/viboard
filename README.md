@@ -6,10 +6,10 @@
 
 **Dictate a prompt, move the pointer and press Enter without going back to your desk.**
 
-Viboard turns an Android phone into a Bluetooth remote for desktop dictation. Tap the mic to trigger the shortcut on your computer, speak through the computer’s mic or headset, then check the text and tap Enter. Use the trackball to select the next field in Claude Code, Codex, Cursor or any other app.
+Viboard turns an Android phone into a Bluetooth remote for desktop dictation. Tap **Dictate** to trigger the shortcut on your computer, speak through the computer’s mic or headset, then check the text and tap Enter. Use the trackball to select the next field in Claude Code, Codex, Cursor or any other app.
 
 <p align="center">
-  <img src="docs/images/home-en.webp" width="29%" alt="Viboard in the dark theme with the trackball, microphone and Enter key">
+  <img src="docs/images/home-en.webp" width="29%" alt="Viboard in the dark theme with the trackball, Dictate and Enter keys">
   <img src="docs/images/keys-en.webp" width="29%" alt="Windows dictation shortcut set to Right Alt">
   <img src="docs/images/trackball-en.webp" width="29%" alt="Trackball preview with sensitivity, acceleration, damping and haptics">
 </p>
@@ -36,13 +36,21 @@ adb install -r build/viboard-debug.apk
 
 The USB cable is only needed for installation. See [build and signing notes](docs/BUILD.md) for SDK selection, checks and updates.
 
+## Check the Bluetooth input connection
+
+On some **Redmi and REDMAGIC** phones, open the phone’s **Bluetooth settings → paired computer → device details** after pairing. Under **Use for**, turn on **Input device** and check that it is connected. A connection for calls or media audio alone won’t carry keyboard and mouse input. Labels vary by Android build. If there is no separate switch, look for **HID connected** in Viboard.
+
+The **Dictate** key sends a shortcut. Viboard does not record or stream your voice. If you use a Bluetooth headset, pair it with the computer and select it as the computer’s microphone.
+
 ## Try your first prompt
 
 1. **Pair.** Open Viboard, allow Bluetooth access and tap **Settings → Device → Make discoverable**. Within 120 seconds, add the phone in the computer’s Bluetooth settings. Return to Viboard. If it hasn’t connected, choose **Paired computers → Connect HID** for the right computer. Wait for **HID connected**.
 2. **Match the shortcut.** Choose **Win** or **Mac** on the home screen. This selects key mappings. To change computers, use **Device**. Open **Settings → Keys → Dictation shortcut → Mic · Tap**. If your dictation app toggles on Right Alt, select **Right Alt** here too.
-3. **Try a blank document.** Slide on the ball and tap to place the cursor. Tap the mic, wait for the computer’s dictation indicator and say “Summarize the changes in this branch.” Stop dictation as usual. Check the text on the computer, then press **Enter**. In a chat app Enter may submit immediately.
+3. **Try a blank document.** Slide on the ball and tap to place the cursor. Tap **Dictate**, wait for the computer’s dictation indicator and say “Summarize the changes in this branch.” Stop dictation as usual. Check the text on the computer, then press **Enter**. In a chat app Enter may submit immediately.
 
 Each mic gesture sends one shortcut when you lift your finger. Choose a toggle shortcut for a hands-free session. Keeping your finger on the screen won’t hold a computer key down for the duration of speech. Tap, FN and long press can be set independently for Win and Mac.
+
+Quick start appears on the home screen after your first HID connection. Choose **Set dictation shortcut** to edit the tap action directly. Reopen the guide from **Settings → Device → Quick start**.
 
 ## Controls
 

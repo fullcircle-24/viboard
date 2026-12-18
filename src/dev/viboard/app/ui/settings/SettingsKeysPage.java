@@ -60,6 +60,11 @@ final class SettingsKeysPage {
         deck = store.load();
     }
 
+    void editMicTap() {
+        voiceSlot = KeyboardDeckSlot.NORMAL;
+        open.accept(R.string.voice_shortcut);
+    }
+
     void draw(SettingsUi ui, LinearLayout parent, int page) {
         u = ui;
         if (page == R.string.voice_shortcut) {

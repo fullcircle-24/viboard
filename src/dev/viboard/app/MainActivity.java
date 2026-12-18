@@ -71,6 +71,7 @@ import dev.viboard.app.ui.main.MainReferenceHome;
 import dev.viboard.app.ui.main.MainShellGeometry;
 import dev.viboard.app.ui.main.MainShellTouchLayout;
 import dev.viboard.app.ui.settings.PairingHostsAction;
+import dev.viboard.app.ui.settings.FirstUseGuide;
 import dev.viboard.app.ui.settings.SettingsAppAction;
 import dev.viboard.app.ui.settings.SettingsDeviceAction;
 import dev.viboard.app.ui.settings.SettingsShellView;
@@ -120,6 +121,8 @@ public class MainActivity extends Activity implements UiText.Provider {
     private MainShellTouchLayout designShell;
     private DynamicTrackballOverlay dynamicTrackballOverlay;
     private SettingsShellView settingsShellView;
+    private FirstUseGuide firstUse;
+    private boolean resumed;
     private ConnectionStatusView connectionStatusView;
     private HostToggleOverlayView hostToggleOverlayView;
     private ControlButtonView toolControlView;
@@ -245,6 +248,7 @@ public class MainActivity extends Activity implements UiText.Provider {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        firstUse = new FirstUseGuide(this);
         keyboardSender = new HidKeyboardSender(getMainExecutor());
         draft = new DraftPanel(this, keyboardSender.queue());
         pointer = new PointerController(holdState, keyboardSender.queue()::typing,
@@ -329,6 +333,8 @@ public class MainActivity extends Activity implements UiText.Provider {
 
     @Override
     protected void onPause() {
+        resumed = false;
+        firstUse.pause();
         draft.dismissConfirmation();
         releasePointerBeforeDisconnect();
         cancelKeyboardInput();
@@ -338,6 +344,8 @@ public class MainActivity extends Activity implements UiText.Provider {
     @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
+        updateFirstUse();
         enterImmersivePortrait();
         if (isHostPairingAutoConnectHoldActive()) {
             autoConnectAttempted = true;
@@ -405,6 +413,26 @@ public class MainActivity extends Activity implements UiText.Provider {
         return designShell;
     }
 
+    private void updateFirstUse() {
+        if (firstUse == null) return;
+        if (!canSendReportsNow) {
+            firstUse.disconnected();
+            return;
+        }
+        if (!resumed || settingsShellView != null || !hasWindowFocus()) return;
+        if (firstUse.unseen()) showQuickStart(true);
+        if (firstUse.takeBallHint()) dynamicTrackballOverlay.showClickHint();
+    }
+
+    private void showQuickStart(boolean automatic) {
+        KeyboardDeckAction tap = new KeyboardDeckStore(this, activeHostProfileId).load().actionFor(
+                KeyboardDeckDefaults.KEY_MIC, KeyboardDeckSlot.NORMAL);
+        firstUse.show(themeTokens, activeHostProfileId, tap, automatic, () -> {
+            if (settingsShellView == null) openSettingsShell();
+            settingsShellView.openDictationShortcut();
+        });
+    }
+
     private void openSettingsShell() {
         releasePointerBeforeDisconnect();
         cancelKeyboardInput();
@@ -467,6 +495,9 @@ public class MainActivity extends Activity implements UiText.Provider {
 
     private void handleSettingsDeviceAction(SettingsDeviceAction action) {
         switch (action) {
+            case QUICK_START:
+                showQuickStart(false);
+                break;
             case RECONNECT:
                 reconnectLastHost();
                 break;
@@ -1180,6 +1211,10 @@ public class MainActivity extends Activity implements UiText.Provider {
         }
         draft.render();
         syncForegroundService(state);
+        boolean needsPairing = state.kind() == ConnectionState.Kind.REGISTERED
+                || state.kind() == ConnectionState.Kind.DISCONNECTED;
+        if (designShell != null) designShell.setPairingHint(needsPairing && firstUse.unseen());
+        updateFirstUse();
     }
 
     private String unavailableControlSubtitle(ConnectionState state) {
@@ -1260,6 +1295,7 @@ public class MainActivity extends Activity implements UiText.Provider {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) {
             enterImmersivePortrait();
+            updateFirstUse();
             ConnectionDiagnostics diagnostics = hidConnectionManager == null
                     ? null
                     : hidConnectionManager.diagnostics();

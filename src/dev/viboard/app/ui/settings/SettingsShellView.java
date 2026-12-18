@@ -140,6 +140,11 @@ public final class SettingsShellView extends LinearLayout {
     public void setCommandPadProfiles(CommandPadProfileSet profiles) { keys.commands = profiles; }
     public void setKeyboardDeckProfile(KeyboardDeckProfile profile) { keys.deck = profile; }
 
+    public void openDictationShortcut() {
+        selectedTab = Tab.KEYS;
+        keys.editMicTap();
+    }
+
     public void setSelectedTab(Tab tab) {
         selectedTab = SettingsShellModel.isTabVisible(tab) ? tab : Tab.DEVICE;
         showPage(0);
@@ -303,6 +308,11 @@ public final class SettingsShellView extends LinearLayout {
         u.divider(links);
         u.row(links, u.t(R.string.pair_new), null,
                 () -> listener.onSettingsDeviceAction(SettingsDeviceAction.PAIR_NEW_HOST));
+        u.divider(links);
+        u.row(links, u.t(R.string.quick_start), null,
+                () -> listener.onSettingsDeviceAction(SettingsDeviceAction.QUICK_START));
+
+        if (!device.connectedVisual()) u.note(content, R.string.input_device_hint);
 
         u.section(content, R.string.diagnostics);
         LinearLayout info = u.card(content);
@@ -336,6 +346,7 @@ public final class SettingsShellView extends LinearLayout {
                 () -> send(PairingHostsAction.makeDiscoverable())), 13);
         u.add(pair, u.button(u.t(R.string.bluetooth_settings), false,
                 () -> send(PairingHostsAction.openBluetoothSettings())), 8);
+        if (!device.connectedVisual()) u.note(content, R.string.input_device_hint);
         u.section(content, R.string.host);
         if (pairing.hosts().length == 0) u.note(content, R.string.no_computers);
         for (PairingHostItem host : pairing.hosts()) {

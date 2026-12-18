@@ -65,7 +65,9 @@ final class ControlButtonPainter {
             inline(canvas, icon, title, x, y, h * .35f, h * .201f,
                     w * .8f, action ? ink : finish.secondary);
         } else if (icon == ICON_MIC) {
-            symbol(canvas, icon, x, y, Math.min(w * .205f, h * .17f), ink);
+            symbol(canvas, icon, x, face.top + h * .365f, Math.min(w * .18f, h * .15f), ink);
+            text(canvas, title, x, face.top + h * .765f,
+                    Math.min(w * .17f, h * .164f), w * .90f, ink, true);
         } else if (icon == ICON_FN) {
             float bar = w * .083f;
             paint.setColor(active ? finish.accent : alpha(finish.secondary, 120));

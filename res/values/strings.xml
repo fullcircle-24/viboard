@@ -218,4 +218,19 @@
     <string name="draft_new_host">The destination has changed. This draft will go to %1$s.</string>
     <string name="draft_control_keys">Line breaks press Enter and tabs press Tab. This can submit a message or move to another field.</string>
     <string name="typing_pointer_blocked">Sending text. Stop sending before clicking or dragging.</string>
+    <string name="quick_start">Quick start</string>
+    <string name="welcome_title">Work away from your desk</string>
+    <string name="guide_voice">Dictate on your computer</string>
+    <string name="guide_voice_body">Tap Dictate to send your computer’s dictation shortcut. Speak into the computer’s mic or a headset connected to it.</string>
+    <string name="guide_unset">Set shortcut</string>
+    <string name="guide_ball">Move and click</string>
+    <string name="guide_ball_body">Slide to move. Tap to left-click. Hold the ball until the ring fills, then release to right-click.</string>
+    <string name="guide_enter">Press Enter to send</string>
+    <string name="guide_enter_body">Check the text on your computer, then tap Enter to submit.</string>
+    <string name="guide_set_voice">Set dictation shortcut</string>
+    <string name="guide_done">Got it</string>
+    <string name="dictate">Dictate</string>
+    <string name="ball_first_hint">Tap for left · Hold for right</string>
+    <string name="input_device_hint">Paired but no response? In your phone’s Bluetooth settings, open the paired computer and turn on “Input device” if available. Calls and media audio alone do not enable keyboard or mouse control.</string>
+    <string name="pairing_home_hint">Paired? Check “Input device” in Bluetooth.</string>
 </resources>

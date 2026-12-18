@@ -218,4 +218,19 @@
     <string name="draft_new_host">目标电脑已变更。这份草稿将发送到 %1$s。</string>
     <string name="draft_control_keys">换行会按下回车，制表符会按下 Tab，可能直接提交消息或切换输入框。</string>
     <string name="typing_pointer_blocked">正在发送文字。请先停止发送，再点击或拖选。</string>
+    <string name="quick_start">快速上手</string>
+    <string name="welcome_title">离开桌面，继续工作</string>
+    <string name="guide_voice">唤起电脑听写</string>
+    <string name="guide_voice_body">手机只发送快捷键。请先匹配电脑的听写快捷键，再对着电脑麦克风或连到电脑的耳机说话。</string>
+    <string name="guide_unset">待设置</string>
+    <string name="guide_ball">移动与点击</string>
+    <string name="guide_ball_body">滑动轨迹球移动指针，轻点是左键。按住球面约 0.4 秒，光圈合拢后松手是右键。</string>
+    <string name="guide_enter">回车发送</string>
+    <string name="guide_enter_body">确认电脑上的文字后，点「回车」。</string>
+    <string name="guide_set_voice">设置语音快捷键</string>
+    <string name="guide_done">知道了</string>
+    <string name="dictate">电脑听写</string>
+    <string name="ball_first_hint">轻点左键 · 长按右键</string>
+    <string name="input_device_hint">已配对却不能操作？在手机蓝牙设置中点开这台电脑，若有「输入设备」，请开启并确认已连接。只连通话或媒体音频无法控制键鼠。</string>
+    <string name="pairing_home_hint">已配对？请在蓝牙详情中开启「输入设备」</string>
 </resources>

@@ -73,7 +73,7 @@ public final class KeyboardDeckMainControls {
             case RIGHT:
                 return "";
             case MIC:
-                return "";
+                return "Dictate";
             case CMD:
                 return windowsHost ? "Win" : "Cmd";
             case CAPS:

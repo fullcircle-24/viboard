@@ -22,6 +22,8 @@ public class MainShellLayout extends FrameLayout {
     private final Paint guidePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final String guide;
     private boolean showGuide;
+    private boolean showPairing;
+    private final String pairingHint;
     private View draftInput;
     private View draftDiagnosticView;
     protected DynamicTrackballOverlay trackballOverlay;
@@ -37,6 +39,7 @@ public class MainShellLayout extends FrameLayout {
         addView(edgeScroll);
         DeckFinish finish = DeckFinish.forTheme(themeTokens);
         guide = UiText.from(context).get(R.string.side_gestures);
+        pairingHint = UiText.from(context).get(R.string.pairing_home_hint);
         guidePaint.setColor(finish.accent);
         guidePaint.setTextAlign(Paint.Align.CENTER);
         setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
@@ -77,12 +80,21 @@ public class MainShellLayout extends FrameLayout {
         edgeScroll.setAlpha(dragging ? .22f : 1f);
     }
 
+    public void setPairingHint(boolean visible) {
+        if (showPairing == visible) return;
+        showPairing = visible;
+        invalidate();
+    }
+
     @Override protected void dispatchDraw(Canvas canvas) {
         super.dispatchDraw(canvas);
-        if (!showGuide || !(draftInput instanceof TextView) || draftInput.getVisibility() != VISIBLE
+        if ((!showGuide && !showPairing) || !(draftInput instanceof TextView) || draftInput.getVisibility() != VISIBLE
                 || ((TextView) draftInput).length() != 0 || draftInput.hasFocus()) return;
         guidePaint.setTextSize(Math.min(getWidth() * .034f, draftInput.getHeight() * .16f));
-        canvas.drawText(guide, getWidth() * .5f, draftInput.getBottom() - getWidth() * .025f, guidePaint);
+        String message = showGuide ? guide : pairingHint;
+        float factor = getWidth() * .80f / Math.max(1f, guidePaint.measureText(message));
+        if (factor < 1f) guidePaint.setTextSize(guidePaint.getTextSize() * factor);
+        canvas.drawText(message, getWidth() * .5f, draftInput.getBottom() - getWidth() * .025f, guidePaint);
     }
 
     public void bindSpecialChildren(
